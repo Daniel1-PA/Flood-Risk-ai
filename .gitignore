@@ -218,3 +218,24 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# React
+node_modules/
+dist/
+
+# Variables
+.env
+
+# Dataset
+data/raw/*.csv
+
+# Modelos entrenados
+data/models/*.pkl
+
+# VSCode
+.vscode/
