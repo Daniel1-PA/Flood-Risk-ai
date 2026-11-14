@@ -1,0 +1,10 @@
+Modelo,Filas train,F1_macro,Accuracy,AUC,Entrenamiento (s),Inferencia (ms/1000 filas)
+Supervisado: SVM RBF,15000,0.717,0.793,0.781,4.65,369.99
+Supervisado: Random Forest,68318,0.715,0.8,0.819,1.54,6.37
+Supervisado: Reg. logística,68318,0.713,0.78,0.818,0.1,0.28
+Supervisado: HGB (Bloques 1-4),68318,0.708,0.81,0.815,2.29,2.13
+No supervisado: K-Means (8 clusters),68318,0.692,0.803,0.762,0.7,0.27
+Deep Learning: MLP (64-32),68318,0.687,0.81,0.815,2.14,0.47
+Supervisado: KNN (k=15),30000,0.673,0.807,0.782,0.08,174.24
+Anomalías: Isolation Forest,68318,0.6,0.687,0.626,0.74,12.97
+Baseline trivial (clase mayoritaria),68318,0.433,0.762,0.5,0.0,0.0

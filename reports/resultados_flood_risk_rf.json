@@ -1,0 +1,241 @@
+{
+  "escenario": {
+    "modelo": "RandomForest",
+    "zonas_activas": 10,
+    "intensidad": 0.7,
+    "semilla": 42
+  },
+  "metricas_modelo": [
+    {
+      "particion": "aleatoria_80_20",
+      "filas_train": 62184,
+      "filas_test": 15547,
+      "RMSE": 13.258,
+      "F1_macro": 0.708,
+      "Accuracy": 0.747,
+      "segundos_entrenamiento": 3.0
+    },
+    {
+      "particion": "temporal_train_hasta_2022",
+      "filas_train": 68318,
+      "filas_test": 9413,
+      "RMSE": 13.181,
+      "F1_macro": 0.715,
+      "Accuracy": 0.8,
+      "segundos_entrenamiento": 3.4
+    }
+  ],
+  "zonas_activas": [
+    {
+      "county_fips": 8109,
+      "anio_pronostico": 2026,
+      "indice_riesgo_actual": 85,
+      "indice_riesgo_pronosticado": 38,
+      "rango_80pct": [
+        23,
+        56
+      ],
+      "categoria_severidad": "Bajo",
+      "alertas_activas_count": 1,
+      "probabilidad_inundacion_pct": 29.0,
+      "confianza_modelo_pct": 41.7,
+      "tendencia_anual_pct": 38.0,
+      "tiempo_procesamiento_ms": 6.96,
+      "pronostico_sin_evento": 32,
+      "aumento_pronostico_puntos": 6,
+      "score_antes_del_evento": 28,
+      "score_con_evento_exacto": 85,
+      "categoria_sin_evento": "Bajo"
+    },
+    {
+      "county_fips": 47123,
+      "anio_pronostico": 2026,
+      "indice_riesgo_actual": 93,
+      "indice_riesgo_pronosticado": 52,
+      "rango_80pct": [
+        37,
+        70
+      ],
+      "categoria_severidad": "Moderado",
+      "alertas_activas_count": 1,
+      "probabilidad_inundacion_pct": 49.7,
+      "confianza_modelo_pct": 24.6,
+      "tendencia_anual_pct": -14.0,
+      "tiempo_procesamiento_ms": 6.96,
+      "pronostico_sin_evento": 53,
+      "aumento_pronostico_puntos": -1,
+      "score_antes_del_evento": 61,
+      "score_con_evento_exacto": 93,
+      "categoria_sin_evento": "Moderado"
+    },
+    {
+      "county_fips": 9001,
+      "anio_pronostico": 2026,
+      "indice_riesgo_actual": 93,
+      "indice_riesgo_pronosticado": 78,
+      "rango_80pct": [
+        62,
+        96
+      ],
+      "categoria_severidad": "Alto",
+      "alertas_activas_count": 1,
+      "probabilidad_inundacion_pct": 96.9,
+      "confianza_modelo_pct": 43.1,
+      "tendencia_anual_pct": 9.3,
+      "tiempo_procesamiento_ms": 6.96,
+      "pronostico_sin_evento": 76,
+      "aumento_pronostico_puntos": 2,
+      "score_antes_del_evento": 71,
+      "score_con_evento_exacto": 93,
+      "categoria_sin_evento": "Alto"
+    },
+    {
+      "county_fips": 39141,
+      "anio_pronostico": 2026,
+      "indice_riesgo_actual": 86,
+      "indice_riesgo_pronosticado": 59,
+      "rango_80pct": [
+        44,
+        77
+      ],
+      "categoria_severidad": "Moderado",
+      "alertas_activas_count": 1,
+      "probabilidad_inundacion_pct": 62.7,
+      "confianza_modelo_pct": 25.9,
+      "tendencia_anual_pct": -17.6,
+      "tiempo_procesamiento_ms": 6.96,
+      "pronostico_sin_evento": 58,
+      "aumento_pronostico_puntos": 1,
+      "score_antes_del_evento": 72,
+      "score_con_evento_exacto": 86,
+      "categoria_sin_evento": "Moderado"
+    },
+    {
+      "county_fips": 28061,
+      "anio_pronostico": 2026,
+      "indice_riesgo_actual": 94,
+      "indice_riesgo_pronosticado": 57,
+      "rango_80pct": [
+        42,
+        75
+      ],
+      "categoria_severidad": "Moderado",
+      "alertas_activas_count": 1,
+      "probabilidad_inundacion_pct": 63.5,
+      "confianza_modelo_pct": 34.0,
+      "tendencia_anual_pct": -9.7,
+      "tiempo_procesamiento_ms": 6.96,
+      "pronostico_sin_evento": 58,
+      "aumento_pronostico_puntos": -1,
+      "score_antes_del_evento": 63,
+      "score_con_evento_exacto": 94,
+      "categoria_sin_evento": "Moderado"
+    },
+    {
+      "county_fips": 28023,
+      "anio_pronostico": 2026,
+      "indice_riesgo_actual": 85,
+      "indice_riesgo_pronosticado": 58,
+      "rango_80pct": [
+        43,
+        76
+      ],
+      "categoria_severidad": "Moderado",
+      "alertas_activas_count": 1,
+      "probabilidad_inundacion_pct": 65.5,
+      "confianza_modelo_pct": 29.7,
+      "tendencia_anual_pct": 23.5,
+      "tiempo_procesamiento_ms": 6.96,
+      "pronostico_sin_evento": 60,
+      "aumento_pronostico_puntos": -2,
+      "score_antes_del_evento": 47,
+      "score_con_evento_exacto": 85,
+      "categoria_sin_evento": "Alto"
+    },
+    {
+      "county_fips": 42027,
+      "anio_pronostico": 2026,
+      "indice_riesgo_actual": 94,
+      "indice_riesgo_pronosticado": 59,
+      "rango_80pct": [
+        44,
+        77
+      ],
+      "categoria_severidad": "Moderado",
+      "alertas_activas_count": 1,
+      "probabilidad_inundacion_pct": 63.2,
+      "confianza_modelo_pct": 24.6,
+      "tendencia_anual_pct": -13.3,
+      "tiempo_procesamiento_ms": 6.96,
+      "pronostico_sin_evento": 59,
+      "aumento_pronostico_puntos": 0,
+      "score_antes_del_evento": 68,
+      "score_con_evento_exacto": 94,
+      "categoria_sin_evento": "Moderado"
+    },
+    {
+      "county_fips": 12009,
+      "anio_pronostico": 2026,
+      "indice_riesgo_actual": 97,
+      "indice_riesgo_pronosticado": 78,
+      "rango_80pct": [
+        63,
+        97
+      ],
+      "categoria_severidad": "Alto",
+      "alertas_activas_count": 1,
+      "probabilidad_inundacion_pct": 97.1,
+      "confianza_modelo_pct": 41.9,
+      "tendencia_anual_pct": -14.5,
+      "tiempo_procesamiento_ms": 6.96,
+      "pronostico_sin_evento": 79,
+      "aumento_pronostico_puntos": -1,
+      "score_antes_del_evento": 92,
+      "score_con_evento_exacto": 97,
+      "categoria_sin_evento": "Alto"
+    },
+    {
+      "county_fips": 17173,
+      "anio_pronostico": 2026,
+      "indice_riesgo_actual": 86,
+      "indice_riesgo_pronosticado": 45,
+      "rango_80pct": [
+        29,
+        63
+      ],
+      "categoria_severidad": "Moderado",
+      "alertas_activas_count": 1,
+      "probabilidad_inundacion_pct": 30.2,
+      "confianza_modelo_pct": 37.4,
+      "tendencia_anual_pct": 19.2,
+      "tiempo_procesamiento_ms": 6.96,
+      "pronostico_sin_evento": 41,
+      "aumento_pronostico_puntos": 4,
+      "score_antes_del_evento": 38,
+      "score_con_evento_exacto": 86,
+      "categoria_sin_evento": "Moderado"
+    },
+    {
+      "county_fips": 48471,
+      "anio_pronostico": 2026,
+      "indice_riesgo_actual": 86,
+      "indice_riesgo_pronosticado": 62,
+      "rango_80pct": [
+        47,
+        80
+      ],
+      "categoria_severidad": "Alto",
+      "alertas_activas_count": 1,
+      "probabilidad_inundacion_pct": 72.1,
+      "confianza_modelo_pct": 16.1,
+      "tendencia_anual_pct": 21.9,
+      "tiempo_procesamiento_ms": 6.96,
+      "pronostico_sin_evento": 58,
+      "aumento_pronostico_puntos": 4,
+      "score_antes_del_evento": 51,
+      "score_con_evento_exacto": 86,
+      "categoria_sin_evento": "Moderado"
+    }
+  ],
+  "segundos_totales": 11.0
+}

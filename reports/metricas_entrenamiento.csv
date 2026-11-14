@@ -1,0 +1,3 @@
+particion,filas_train,filas_test,RMSE,F1_macro,Accuracy
+aleatoria_80_20,62184,15547,13.261,0.708,0.747
+temporal_train_hasta_2022,68318,9413,13.159,0.715,0.798

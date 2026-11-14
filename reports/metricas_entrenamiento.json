@@ -1,0 +1,43 @@
+{
+  "dataset": "C:\\Users\\fksam\\OneDrive\\Escritorio\\LITIID73\\Fundamentos de IA\\FloodRisk\\data\\raw\\county_year_climate_flood_risk.csv",
+  "filas_entrenamiento": 77731,
+  "caracteristicas": [
+    "year",
+    "l1",
+    "l2",
+    "r3",
+    "hm",
+    "gap",
+    "st",
+    "p_nfip_claim_count",
+    "p_nfip_paid_loss_usd",
+    "p_storm_event_count",
+    "p_flood_related_event_count",
+    "p_storm_total_damage_usd",
+    "p_fema_declaration_count",
+    "p_storm_injuries",
+    "p_storm_deaths"
+  ],
+  "umbral_severa": 60,
+  "semilla": 42,
+  "metricas": [
+    {
+      "particion": "aleatoria_80_20",
+      "filas_train": 62184,
+      "filas_test": 15547,
+      "RMSE": 13.261,
+      "F1_macro": 0.708,
+      "Accuracy": 0.747
+    },
+    {
+      "particion": "temporal_train_hasta_2022",
+      "filas_train": 68318,
+      "filas_test": 9413,
+      "RMSE": 13.159,
+      "F1_macro": 0.715,
+      "Accuracy": 0.798
+    }
+  ],
+  "segundos_entrenamiento": 10.19,
+  "modelo": "C:\\Users\\fksam\\OneDrive\\Escritorio\\LITIID73\\Fundamentos de IA\\FloodRisk\\models\\modelo_candidato.pkl"
+}

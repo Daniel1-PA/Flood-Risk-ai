@@ -1,0 +1,6 @@
+Experimento,Modelo,Hiperparámetros,F1_macro Test (principal),Accuracy Test,AUC Test,F1 Train,Brecha Train-Test,Entrenamiento (s),Inferencia (ms/1000 filas),Diagnóstico
+Exp 0: Baseline trivial,DummyClassifier,strategy='most_frequent',0.433,0.762,0.5,0.417,-0.016,0.0,0.01,Underfitting
+Exp 1: HGB sin regularizar,HistGradientBoosting,"lr=0.3, hojas=255, min_leaf=1, L2=0, iter=300",0.685,0.795,0.791,0.82,0.135,1.55,0.44,Overfitting
+Exp 2: HGB regularizado (Bloque 3),HistGradientBoosting,"lr=0.05, hojas=63, min_leaf=40, L2=1.0, iter=300",0.708,0.81,0.815,0.768,0.06,2.39,2.05,Óptimo
+Exp 3: HGB + early stopping,HistGradientBoosting,"lr=0.05, hojas=31, min_leaf=80, L2=5.0, early_stopping",0.709,0.809,0.813,0.758,0.049,2.69,3.67,Óptimo
+Exp 4: Random Forest,RandomForest,"n_est=200, max_depth=12, min_leaf=20",0.715,0.8,0.819,0.74,0.025,1.59,5.26,Óptimo  ★ GANADOR

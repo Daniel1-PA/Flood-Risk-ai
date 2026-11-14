@@ -89,8 +89,25 @@ source .venv/Scripts/activate
 ## Instalar dependencias
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
+
+## Ejecutar preprocesamiento y entrenamiento
+
+Desde la raíz del repositorio, instala dependencias y genera los datos procesados y el escalador:
+
+```bash
+python -m pip install -r requirements.txt
+python src/data/preprocess.py
+```
+
+Entrena los modelos Random Forest usando el dataset fuente y guarda el modelo en `models/` y las métricas en `reports/`:
+
+```bash
+python src/models/train.py --data data/raw/county_year_climate_flood_risk.csv --output models/
+```
+
+El entrenamiento de Random Forest no requiere escalar las características. El preprocesador guarda `models/scaler.pkl` para los flujos que sí necesitan ese transformador.
 
 ## Ejecutar servidor FastAPI
 
@@ -207,26 +224,20 @@ git merge main
 # Estructura del proyecto
 
 ```text
-Flood-Risk-AI/
-│
-├── frontend/
-│
+FloodRisk/
 ├── backend/
-│   ├── app/
-│   │   ├── main.py
-│   │   ├── routes/
-│   │   ├── services/
-│   │   ├── models/
-│   │   └── schemas/
-│
+│   ├── app/main.py
+│   └── requirements.txt
 ├── data/
 │   ├── raw/
-│   ├── processed/
-│   └── models/
-│
-├── docs/
-│
-└── scripts/
+│   └── processed/       # generado por el preprocesamiento
+├── frontend/
+├── models/              # scaler y modelo candidato
+├── reports/             # métricas, tablas y gráficas generadas
+├── src/
+│   ├── data/preprocess.py
+│   └── models/train.py
+└── requirements.txt
 ```
 
 ---

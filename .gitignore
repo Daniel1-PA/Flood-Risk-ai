@@ -233,6 +233,13 @@ dist/
 
 # Dataset
 data/raw/*.csv
+!data/raw/county_risk_profile_latest.csv
+!data/raw/county_year_climate_flood_risk.csv
+!data/raw/data_dictionary.csv
+!data/raw/event_type_summary.csv
+!data/raw/fema_declarations_county_year.csv
+!data/raw/nfip_claims_county_year.csv
+!data/raw/storm_events_county_year.csv
 
 # Modelos entrenados
 data/models/*.pkl
