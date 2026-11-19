@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>FloodRisk AI | Resumen</title>
+  </head>
+  <body>
+    <template id="dashboard-template">
+      <main class="dashboard-shell">
+        <header class="topbar">
+          <a class="brand" href="#resumen" aria-label="FloodRisk AI, inicio">
+            <span class="brand-mark">
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                <path d="M4 5.5c2.5-2 5-2 7.5 0s5 2 8 0" />
+                <path d="M4 10c2.5-2 5-2 7.5 0s5 2 8 0" />
+                <path d="M4 14.5c2.5-2 5-2 7.5 0s5 2 8 0" />
+              </svg>
+            </span>
+            <span>FloodRisk <strong>AI</strong></span>
+          </a>
+          <nav class="main-nav" aria-label="Navegación principal">
+            <a class="active" href="#resumen">Resumen</a>
+            <a href="#inteligencia">Inteligencia de riesgo</a>
+            <a href="#alertas">Alertas</a>
+          </nav>
+          <span class="data-badge">Datos históricos y simulaciones</span>
+        </header>
+
+        <section class="dashboard-content" id="resumen">
+          <div class="page-heading">
+            <div>
+              <div class="title-line">
+                <h1>Resumen del riesgo de inundación</h1>
+                <span class="breadcrumb">/ <span data-bind="county-name">Condado de Harris, TX</span></span>
+              </div>
+              <p class="freshness">
+                <span class="freshness-dot"></span>
+                <span data-bind="freshness">Conectando con el servicio de riesgo</span>
+              </p>
+            </div>
+            <label class="county-picker">
+              <span class="sr-only">Seleccionar condado</span>
+              <select data-bind="county-picker" aria-label="Seleccionar condado" disabled>
+                <option value="48201">Condado de Harris, TX</option>
+              </select>
+              <span class="select-chevron">⌄</span>
+            </label>
+          </div>
+
+          <div class="api-notice" data-bind="api-notice" role="status" style="display: none"></div>
+
+          <section class="metric-grid" aria-label="Indicadores principales">
+            <article class="metric-card">
+              <div class="metric-label">
+                Índice general de riesgo de inundación
+                <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m3 16 5-5 4 3 8-9M15 5h5v5" />
+                </svg>
+              </div>
+              <div class="metric-value"><span data-bind="score">—</span><small> / 100</small></div>
+              <div class="metric-foot">
+                <span data-bind="score-year">Índice histórico</span>
+                <span class="risk-high" data-bind="score-category">—</span>
+              </div>
+              <svg class="mini-line" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true">
+                <polyline data-bind="score-sparkline" points="" />
+              </svg>
+            </article>
+
+            <article class="metric-card">
+              <div class="metric-label">
+                Alertas de inundación activas
+                <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m12 3 9 16H3L12 3Z" />
+                  <path d="M12 9v4m0 3h.01" />
+                </svg>
+              </div>
+              <div class="metric-value"><span data-bind="alert-count">—</span><small> alertas</small></div>
+              <div class="metric-foot">
+                <span data-bind="alert-severities">Alertas del condado</span>
+                <span class="metric-emphasis">Seguimiento</span>
+              </div>
+              <span class="alert-donut" data-bind="alert-donut" aria-hidden="true"></span>
+            </article>
+
+            <article class="metric-card">
+              <div class="metric-label">
+                Eventos de inundación históricos
+                <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12a9 9 0 1 0 2.6-6.4L3 8" />
+                  <path d="M3 3v5h5m4-1v5l3 2" />
+                </svg>
+              </div>
+              <div class="metric-value"><span data-bind="event-count">—</span><small> eventos</small></div>
+              <div class="metric-foot">
+                <span data-bind="event-window">Periodo disponible en el historial</span>
+                <span class="metric-emphasis">Historial</span>
+              </div>
+            </article>
+
+            <article class="metric-card">
+              <div class="metric-label">
+                Variación anual del riesgo
+                <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m3 16 5-5 4 3 8-9M15 5h5v5" />
+                </svg>
+              </div>
+              <div class="metric-value"><span data-bind="annual-change">—</span><small> %</small></div>
+              <div class="metric-foot">
+                <span data-bind="change-detail">Comparación interanual</span>
+                <span data-bind="change-label" class="risk-low">—</span>
+              </div>
+              <svg class="mini-line" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true">
+                <polyline data-bind="change-sparkline" points="" />
+              </svg>
+            </article>
+          </section>
+
+          <section class="main-grid" id="inteligencia">
+            <article class="panel map-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>Inteligencia geográfica del riesgo</h2>
+                  <p data-bind="map-subtitle">Condado de Harris, TX · Exposición a inundación por distrito</p>
+                </div>
+                <span class="map-status">Mapa en preparación</span>
+              </div>
+              <div class="map-placeholder">
+                <div class="map-placeholder-content">
+                  <span class="map-placeholder-icon">
+                    <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 3s7 7.2 7 12a7 7 0 1 1-14 0c0-4.8 7-12 7-12Z" />
+                    </svg>
+                  </span>
+                  <strong>Mapa en preparación</strong>
+                  <span>El espacio del mapa se integrará aquí</span>
+                </div>
+              </div>
+              <div class="map-legend">
+                <span><i class="legend-dot green"></i> Bajo</span>
+                <span><i class="legend-dot yellow"></i> Moderado</span>
+                <span><i class="legend-dot orange"></i> Alto</span>
+                <span><i class="legend-dot red"></i> Muy alto</span>
+                <small>La visualización geográfica aún no está disponible</small>
+              </div>
+            </article>
+
+            <div class="side-column">
+              <article class="panel alerts-panel" id="alertas">
+                <div class="panel-heading compact-heading">
+                  <div>
+                    <h2>Flujo de alertas activas</h2>
+                    <p data-bind="alerts-count">Alertas del condado</p>
+                  </div>
+                  <span class="simulated-tag">SIMULADAS</span>
+                </div>
+                <ul class="alert-list" data-bind="alerts-list" style="display: none"></ul>
+                <div class="panel-empty" data-bind="alerts-empty">Cargando alertas…</div>
+                <p class="panel-note">Las alertas son demostrativas y no sustituyen avisos oficiales.</p>
+              </article>
+
+              <article class="panel status-panel">
+                <div class="status-top">
+                  <div>
+                    <h2>Estado del riesgo · <span data-bind="status-county">Condado seleccionado</span></h2>
+                    <span class="risk-pill" data-bind="status-category">Sin categoría</span>
+                  </div>
+                  <div class="status-score"><span data-bind="status-score">—</span> <small>/ 100</small></div>
+                </div>
+                <div class="risk-meter" aria-label="Índice de riesgo">
+                  <span data-bind="risk-meter"></span>
+                </div>
+                <div class="status-caption">
+                  <span>Índice local de riesgo de inundación</span>
+                  <span>0 — 100</span>
+                </div>
+              </article>
+
+              <article class="panel insurance-panel">
+                <div class="panel-heading compact-heading">
+                  <div class="heading-with-icon">
+                    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 3 20 6v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3Z" />
+                      <path d="m9 12 2 2 4-4" />
+                    </svg>
+                    <h2>Plan de seguro recomendado</h2>
+                  </div>
+                  <span class="illustrative-tag">ILUSTRATIVO</span>
+                </div>
+                <div class="insurance-body" data-bind="insurance-body" style="display: none">
+                  <div class="insurance-meta">
+                    <span>Ubicación seleccionada<strong data-bind="insurance-county"></strong></span>
+                    <span>Categoría de riesgo<strong data-bind="insurance-category"></strong></span>
+                  </div>
+                  <div class="insurance-recommendation">
+                    <span>Póliza de seguro recomendada</span>
+                    <strong data-bind="insurance-policy"></strong>
+                    <p data-bind="insurance-description"></p>
+                  </div>
+                  <ul class="insurance-bullets" data-bind="insurance-bullets"></ul>
+                  <p class="disclaimer" data-bind="insurance-disclaimer"></p>
+                </div>
+                <div class="panel-empty" data-bind="insurance-empty">Cargando recomendación…</div>
+              </article>
+            </div>
+          </section>
+
+          <section class="forecast-strip">
+            <div class="forecast-title">
+              <span class="forecast-icon">
+                <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3s7 7.2 7 12a7 7 0 1 1-14 0c0-4.8 7-12 7-12Z" />
+                </svg>
+              </span>
+              <div><h2>Pronóstico de inundación</h2><span>Estimación del modelo</span></div>
+            </div>
+            <div class="forecast-stat">
+              <span>Probabilidad estimada</span>
+              <strong data-bind="forecast-probability">—</strong>
+              <i><b data-bind="probability-meter"></b></i>
+            </div>
+            <div class="forecast-stat">
+              <span>Confianza del modelo</span>
+              <strong data-bind="forecast-confidence">—</strong>
+              <i><b data-bind="confidence-meter"></b></i>
+            </div>
+            <div class="forecast-summary">
+              <strong>
+                <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m3 16 5-5 4 3 8-9M15 5h5v5" />
+                </svg>
+                <span data-bind="forecast-title">Pronóstico no disponible</span>
+              </strong>
+              <span data-bind="forecast-summary">La estimación aparecerá cuando el backend esté disponible.</span>
+            </div>
+          </section>
+
+          <section class="lower-grid">
+            <article class="panel history-panel">
+              <div class="panel-heading">
+                <div><h2>Eventos de inundación históricos</h2><p>Resumen del período disponible</p></div>
+                <span class="period-tag" data-bind="history-period">Histórico</span>
+              </div>
+              <div class="history-content">
+                <div class="history-total">
+                  <span>Total de eventos registrados</span>
+                  <strong data-bind="history-events">—</strong>
+                  <small>en el período mostrado</small>
+                </div>
+                <div class="history-divider"></div>
+                <div class="history-secondary">
+                  <span>Reclamos NFIP</span><strong data-bind="history-claims">—</strong>
+                  <span>Pagos NFIP registrados</span><strong data-bind="history-paid">—</strong>
+                </div>
+              </div>
+              <p class="panel-note">El backend proporciona totales del período, no el desglose anual de eventos.</p>
+            </article>
+
+            <article class="panel trend-panel">
+              <div class="panel-heading">
+                <div><h2>Tendencia del riesgo de inundación</h2><p>Índice histórico del condado (0–100)</p></div>
+                <span class="period-tag">Últimos años</span>
+              </div>
+              <div class="trend-chart" data-bind="trend-chart" style="display: none">
+                <div class="chart-y-labels" aria-hidden="true"><span>100</span><span>50</span><span>0</span></div>
+                <svg data-bind="risk-svg" viewBox="0 0 780 190" role="img" aria-label="Tendencia histórica del índice de riesgo"></svg>
+                <div class="chart-x-labels">
+                  <span data-bind="first-year"></span>
+                  <span data-bind="middle-year"></span>
+                  <span data-bind="last-year"></span>
+                </div>
+              </div>
+              <div class="chart-empty" data-bind="trend-empty">La serie histórica no está disponible.</div>
+              <div class="chart-footer">
+                <span><i class="chart-key"></i> Índice de riesgo</span>
+                <span data-bind="latest-year"></span>
+              </div>
+            </article>
+          </section>
+
+          <footer class="dashboard-footer">
+            <span>FloodRisk AI · Panel de análisis histórico</span>
+            <span>Las alertas y estimaciones hidrológicas pueden ser simuladas. No usar para decisiones de emergencia.</span>
+          </footer>
+        </section>
+      </main>
+    </template>
+  </body>
+</html>
