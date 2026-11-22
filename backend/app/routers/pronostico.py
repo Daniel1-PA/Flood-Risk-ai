@@ -2,20 +2,18 @@
 from typing import Annotated
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
-from starlette.concurrency import run_in_threadpool
-from app.config import SEED
-from app.deps import get_art
-from app.ml.inference import predecir
+from app.deps import get_art, get_condado
 from app.services.simulacion import pronostico_hidrologico_simulado
+from app.services.distritos import cargar_distritos
 
 router = APIRouter(tags=["pronostico"])
 
 @router.get("/condados/{fips}/pronostico")
 async def pronostico(
-    request: Request,
     fips: Annotated[int, Path(ge=1001, le=78030)],
     distrito_id: str | None = Query(None),
     art=Depends(get_art),
+    cat: dict = Depends(get_condado),
 ):
     base = art.pron_base.get(fips)
     if not base:
@@ -26,7 +24,8 @@ async def pronostico(
     zona_nombre = None
 
     if distrito_id:
-        distrito = next((d for d in request.app.state.distritos if d["id"] == distrito_id), None)
+        distritos = cargar_distritos(fips)
+        distrito = next((d for d in distritos if d["id"] == distrito_id), None)
         if distrito:
             bayou = distrito["bayou"]
             zona_nombre = distrito["nombre"]

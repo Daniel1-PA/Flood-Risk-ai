@@ -1,21 +1,23 @@
 from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException, Path, Request
-from app.deps import get_art
+from fastapi import APIRouter, Depends, HTTPException, Path
+from app.deps import get_art, get_condado
+from app.services.distritos import cargar_distritos
 
 router = APIRouter(tags=["resumen"])
+
 
 def _valido(serie, anios):
     return [(a, v) for a, v in zip(anios, serie) if v is not None]
 
+
 @router.get("/condados/{fips}/resumen")
 async def resumen(
-    request: Request,
     fips: Annotated[int, Path(ge=1001, le=78030)],
     art=Depends(get_art),
+    cat: dict = Depends(get_condado),
 ):
     h = art.hist.get(fips)
-    cat = request.app.state.catalogo_idx.get(fips)
-    if not h or not cat:
+    if not h:
         raise HTTPException(404, "Condado sin historial")
 
     pares = _valido(h["score"], h["years"])
@@ -26,12 +28,11 @@ async def resumen(
     hace3 = pares[-4][1] if len(pares) >= 4 else pares[0][1]
     ult10 = slice(-10, None)
 
-# app/routers/resumen.py (solo cambia el return final)
     return {
         "fips": fips,
         "condado": cat["etiqueta"],
         "anio_dato": anio_act,
-        "total_distritos": len(request.app.state.distritos),
+        "total_distritos": len(cargar_distritos(fips)),
         "indice_general": round(actual),
         "indice_anterior": round(prev),
         "categoria": cat["categoria"],

@@ -1,25 +1,29 @@
 # app/routers/mapa.py
 from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException, Path, Request
-from app.deps import get_art, get_condado
-from app.ml.inference import categoria
-from app.services.simulacion import score_distrito
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from app.deps import get_condado
+from app.services.distritos import cargar_distritos
+from app.services.simulacion import categoria, score_distrito
 
 router = APIRouter(tags=["mapa"])
 
+FipsPath = Annotated[int, Path(ge=1001, le=78030)]
+
+
 @router.get("/condados/{fips}/distritos")
 async def listar_distritos(
-    request: Request,
-    fips: Annotated[int, Path(ge=1001, le=78030)],
-    art=Depends(get_art),
+    fips: FipsPath,
+    limit: Annotated[int, Query(ge=1, le=50)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    cat: dict = Depends(get_condado),          # valida que el condado esté habilitado
 ):
-    cat = get_condado(fips, request)
-    base_score = cat["score"]
-    distritos = request.app.state.distritos
+    lista = cargar_distritos(fips)
+    if not lista:
+        raise HTTPException(404, "Este condado aún no tiene catálogo de distritos")
 
     features = []
-    for d in distritos:
-        sc = score_distrito(fips, base_score, d["id"], d.get("offset", 0))
+    for d in lista[offset:offset + limit]:
+        sc = score_distrito(fips, cat["score"], d["id"], d.get("offset", 0))
         features.append({
             "type": "Feature",
             "id": d["id"],
@@ -37,21 +41,23 @@ async def listar_distritos(
     return {
         "type": "FeatureCollection",
         "fips": fips,
+        "total": len(lista),
+        "limit": limit,
+        "offset": offset,
         "simulado": True,
         "features": features,
     }
 
+
 @router.get("/condados/{fips}/distritos/{distrito_id}")
 async def detalle_distrito(
-    request: Request,
-    fips: Annotated[int, Path(ge=1001, le=78030)],
-    distrito_id: str,
-    art=Depends(get_art),
+    fips: FipsPath,
+    distrito_id: Annotated[str, Path(min_length=1, max_length=40, pattern=r"^[a-z0-9-]+$")],
+    cat: dict = Depends(get_condado),
 ):
-    cat = get_condado(fips, request)
-    distrito = next((d for d in request.app.state.distritos if d["id"] == distrito_id), None)
+    distrito = next((d for d in cargar_distritos(fips) if d["id"] == distrito_id), None)
     if not distrito:
-        raise HTTPException(status_code=404, detail="Distrito no encontrado")
+        raise HTTPException(404, "Distrito no encontrado")
 
     sc = score_distrito(fips, cat["score"], distrito["id"], distrito.get("offset", 0))
     return {
