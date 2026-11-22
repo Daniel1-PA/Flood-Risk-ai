@@ -14,11 +14,14 @@ async def listar(
     request: Request,
     q: Annotated[str | None, Query(min_length=2, max_length=40)] = None,
     estado: Annotated[str | None, Query(pattern=r"^[A-Za-z]{2}$")] = None,
+    categoria: Annotated[str | None, Query(min_length=2, max_length=40)] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_CONDADOS)] = 10,
 ):
     items = request.app.state.catalogo
     if estado:
         items = [c for c in items if c["estado"] == estado.upper()]
+    if categoria:
+        items.sort(key=lambda c: (not c["categoria"].startswith(categoria), c["categoria"]))
     if q:
         nq = _norm(q)
         items = [c for c in items if nq in c["busqueda"]]

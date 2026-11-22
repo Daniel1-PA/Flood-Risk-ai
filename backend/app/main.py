@@ -3,20 +3,16 @@ import asyncio, json, joblib
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.config import RUTA_ARTEFACTOS, RUTA_DISTRITOS,RUTA_CATALOGO
-import pandas as pd
+from app.config import RUTA_ARTEFACTOS, DIR_DISTRITOS,RUTA_CATALOGO
 from app.routers import condados, resumen, alertas, mapa, pronostico, seguro
-from app.ml.features import ANIO_COMPLETO
-
-
-
-
+from app.services.distritos import fips_habilitados
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.art = await asyncio.to_thread(joblib.load, RUTA_ARTEFACTOS)
-    app.state.distritos = json.loads(RUTA_DISTRITOS.read_text(encoding="utf-8"))
+    hab = fips_habilitados()
     cat = json.loads(RUTA_CATALOGO.read_text(encoding="utf-8"))
-    app.state.catalogo = cat
+    cat = [c for c in cat if c["fips"] in hab and c["fips"] in app.state.art.pron_base]
+    app.state.catalogo = cat                                   # solo los habilitados
     app.state.catalogo_idx = {c["fips"]: c for c in cat}
     yield
 
@@ -30,6 +26,4 @@ for r in (condados, resumen, alertas, mapa, pronostico, seguro):
 
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
-
-
+    return {"status": "ok", "condados_habilitados": len(app.state.catalogo)}
