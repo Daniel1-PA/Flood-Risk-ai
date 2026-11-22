@@ -1,11 +1,19 @@
-import { createElement, useEffect, useId } from 'react'
+import { createElement, lazy, Suspense, useEffect, useId } from 'react'
+import { createRoot } from 'react-dom/client'
 // Vite resolves the ?raw suffix at build time; TypeScript may lack its client declarations.
 // @ts-ignore
 import dashboardHtml from './dashboard.html?raw'
 // @ts-ignore: Vite provides CSS module handling and type declarations may be absent.
 import './dashboard.css'
 
-const API_BASE = 'http://localhost:8000/api/v1'
+const CountyDistrictMap = lazy(() =>
+  import('../../components/map/CountyDistrictMap').then((module) => ({
+    default: module.CountyDistrictMap,
+  })),
+)
+
+const API_ORIGIN = 'http://localhost:8000'
+const API_BASE = `${API_ORIGIN}/api/v1`
 const DEFAULT_FIPS = '48201'
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
@@ -177,7 +185,6 @@ function renderRiskTrend(root: HTMLElement, summary: Summary | null): void {
 function renderAlerts(
   root: HTMLElement,
   response: AlertsResponse | null,
-  fips: string,
   loading: boolean,
 ): void {
   const list = root.querySelector<HTMLUListElement>('[data-bind="alerts-list"]')
@@ -185,35 +192,27 @@ function renderAlerts(
   if (!list || !donut) return
 
   list.replaceChildren()
-  const isHarris = fips === DEFAULT_FIPS
   setText(
     root,
     'alerts-count',
-    !isHarris ? 'No disponibles para este condado' : response ? `${response.total} activas` : 'Alertas del condado',
+    response ? `${response.total} activas` : 'Alertas del condado',
   )
   setText(
     root,
     'alert-count',
-    isHarris && response ? formatNumber(response.total) : '—',
+    response ? formatNumber(response.total) : '—',
   )
   setText(
     root,
     'alert-severities',
-    isHarris && response
+    response
       ? `${response.severas} severas · ${response.moderadas} moderadas`
       : 'Alertas no disponibles',
   )
 
-  donut.style.background = isHarris && response
+  donut.style.background = response
     ? `conic-gradient(#e85a63 0 ${(response.total ? response.severas / response.total : 0) * 100}%, #f5b848 0 100%)`
     : ''
-
-  if (!isHarris) {
-    setText(root, 'alerts-empty', 'Las alertas simuladas solo están configuradas para Harris County, TX.')
-    setVisible(root, 'alerts-list', false)
-    setVisible(root, 'alerts-empty', true)
-    return
-  }
 
   if (!response?.alertas.length) {
     setText(root, 'alerts-empty', loading ? 'Cargando alertas…' : 'No hay alertas para mostrar.')
@@ -306,23 +305,16 @@ function renderInsurance(
 }
 
 // Recibe los datos del condado y actualiza todos los valores históricos.
-function renderSummary(root: HTMLElement, summary: Summary | null, fips: string, countyLabel: string): void {
-  const isHarris = fips === DEFAULT_FIPS
+function renderSummary(root: HTMLElement, summary: Summary | null, countyLabel: string): void {
   setText(root, 'county-name', countyLabel)
   setText(
     root,
     'freshness',
     summary
-      ? `Datos históricos hasta ${summary.anio_dato}${isHarris ? ` · ${summary.total_distritos} distritos disponibles` : ' · sin datos distritales disponibles'}`
+      ? `Datos históricos hasta ${summary.anio_dato} · ${summary.total_distritos} distritos disponibles`
       : 'Conectando con el servicio de riesgo',
   )
-  setText(
-    root,
-    'map-subtitle',
-    isHarris
-      ? `${countyLabel} · Exposición a inundación por distrito`
-      : `${countyLabel} · Datos distritales no disponibles`,
-  )
+  setText(root, 'map-subtitle', `${countyLabel} · Exposición a inundación por distrito`)
   setText(root, 'score', formatNumber(summary?.indice_general))
   setText(root, 'score-year', summary ? `vs. ${summary.anio_dato - 1}` : 'Índice histórico')
   setText(root, 'score-category', summary?.categoria ?? '—')
@@ -401,7 +393,9 @@ function Dashboard() {
 
     const root = mount.querySelector<HTMLElement>('.dashboard-shell')
     const countyPicker = mount.querySelector<HTMLSelectElement>('[data-bind="county-picker"]')
-    if (!root || !countyPicker) throw new Error('La plantilla del dashboard está incompleta.')
+    const mapHost = mount.querySelector<HTMLElement>('[data-bind="map-root"]')
+    if (!root || !countyPicker || !mapHost) throw new Error('La plantilla del dashboard está incompleta.')
+    const mapRoot = createRoot(mapHost)
 
     const catalogController = new AbortController()
     let activeController: AbortController | null = null
@@ -416,8 +410,19 @@ function Dashboard() {
       const selectedOption = Array.from(countyPicker.options).find((option) => option.value === fips)
       const countyLabel = selectedOption?.textContent ?? 'Condado seleccionado'
 
-      renderSummary(root, null, fips, countyLabel)
-      renderAlerts(root, null, fips, true)
+      mapRoot.render(createElement(
+        Suspense,
+        {
+          fallback: createElement('div', { className: 'county-map-loading', role: 'status' }, 'Cargando el mapa del condado…'),
+        },
+        createElement(CountyDistrictMap, {
+          fips: Number(fips),
+          countyLabel,
+          apiBaseUrl: API_ORIGIN,
+        }),
+      ))
+      renderSummary(root, null, countyLabel)
+      renderAlerts(root, null, true)
       renderInsurance(root, null, null, countyLabel, true)
       renderRiskTrend(root, null)
       setText(root, 'forecast-probability', '—')
@@ -446,8 +451,8 @@ function Dashboard() {
       const forecast = forecastResult.status === 'fulfilled' ? forecastResult.value : null
       let failed = !summary || !alerts || !forecast
 
-      renderSummary(root, summary, fips, summary?.condado ?? countyLabel)
-      renderAlerts(root, alerts, fips, false)
+      renderSummary(root, summary, summary?.condado ?? countyLabel)
+      renderAlerts(root, alerts, false)
       renderInsurance(root, null, summary, summary?.condado ?? countyLabel, true)
 
       if (forecast) {
@@ -528,8 +533,8 @@ function Dashboard() {
     void loadCatalog().catch(() => {
       if (catalogController.signal.aborted) return
       setApiNotice(root, 'No se pudo conectar con el backend. Inicia FastAPI para cargar los datos.')
-      renderSummary(root, null, selectedFips, 'Condado de Harris, TX')
-      renderAlerts(root, null, selectedFips, false)
+      renderSummary(root, null, 'Condado de Harris, TX')
+      renderAlerts(root, null, false)
       renderInsurance(root, null, null, 'Condado de Harris, TX', false)
       renderRiskTrend(root, null)
     })
@@ -538,6 +543,7 @@ function Dashboard() {
       catalogController.abort()
       activeController?.abort()
       countyPicker.removeEventListener('change', onCountyChange)
+      queueMicrotask(() => mapRoot.unmount())
       mount.replaceChildren()
     }
   }, [mountId])

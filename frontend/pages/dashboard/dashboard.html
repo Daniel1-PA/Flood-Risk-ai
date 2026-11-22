@@ -124,25 +124,10 @@
                   <h2>Inteligencia geográfica del riesgo</h2>
                   <p data-bind="map-subtitle">Condado de Harris, TX · Exposición a inundación por distrito</p>
                 </div>
-                <span class="map-status">Mapa en preparación</span>
+                <span class="map-status">Mapa interactivo</span>
               </div>
               <div class="map-placeholder">
-                <div class="map-placeholder-content">
-                  <span class="map-placeholder-icon">
-                    <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M12 3s7 7.2 7 12a7 7 0 1 1-14 0c0-4.8 7-12 7-12Z" />
-                    </svg>
-                  </span>
-                  <strong>Mapa en preparación</strong>
-                  <span>El espacio del mapa se integrará aquí</span>
-                </div>
-              </div>
-              <div class="map-legend">
-                <span><i class="legend-dot green"></i> Bajo</span>
-                <span><i class="legend-dot yellow"></i> Moderado</span>
-                <span><i class="legend-dot orange"></i> Alto</span>
-                <span><i class="legend-dot red"></i> Muy alto</span>
-                <small>La visualización geográfica aún no está disponible</small>
+                <div data-bind="map-root" class="dashboard-map-root" role="region" aria-label="Mapa interactivo del condado seleccionado"></div>
               </div>
             </article>
 

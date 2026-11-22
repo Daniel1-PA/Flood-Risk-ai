@@ -5,6 +5,7 @@ import { TileLayer } from '@deck.gl/geo-layers'
 import { BitmapLayer, GeoJsonLayer, TextLayer } from '@deck.gl/layers'
 import DeckGL from '@deck.gl/react'
 import type { FeatureCollection, Geometry } from 'geojson'
+// @ts-ignore: CSS modules are handled by Vite; TypeScript declarations may not be loaded by the editor.
 import './MapPage.css'
 
 type StateProperties = {
