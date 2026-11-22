@@ -1,5 +1,8 @@
 import { createElement, useEffect, useId } from 'react'
+// Vite resolves the ?raw suffix at build time; TypeScript may lack its client declarations.
+// @ts-ignore
 import dashboardHtml from './dashboard.html?raw'
+// @ts-ignore: Vite provides CSS module handling and type declarations may be absent.
 import './dashboard.css'
 
 const API_BASE = 'http://localhost:8000/api/v1'
