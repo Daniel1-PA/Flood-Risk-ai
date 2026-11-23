@@ -471,6 +471,12 @@ a {
   font-weight: 600;
 }
 
+.county-map-overview-hint {
+  color: #49615f;
+  font-size: 10px;
+  font-weight: 600;
+}
+
 .county-map-simulated {
   padding: 3px 5px;
   border-radius: 3px;

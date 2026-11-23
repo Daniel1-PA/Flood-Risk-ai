@@ -9,6 +9,8 @@ export type County = {
   etiqueta: string
   nombre: string
   estado: string
+  score?: number
+  categoria?: string
 }
 
 export type Summary = {

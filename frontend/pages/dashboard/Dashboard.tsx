@@ -9,6 +9,7 @@ import {
   getInsurancePlan,
   searchCounties,
   type AlertsResponse,
+  type County,
   type InsurancePlan,
   type Summary,
 } from '../../services/dashboardService'
@@ -266,7 +267,6 @@ function renderSummary(root: HTMLElement, summary: Summary | null, countyLabel: 
       ? `Datos históricos hasta ${summary.anio_dato} · ${summary.total_distritos} distritos disponibles`
       : 'Conectando con el servicio de riesgo',
   )
-  setText(root, 'map-subtitle', `${countyLabel} · Exposición a inundación por distrito`)
   setText(root, 'score', formatNumber(summary?.indice_general))
   setText(root, 'score-year', summary ? `vs. ${summary.anio_dato - 1}` : 'Índice histórico')
   setText(root, 'score-category', summary?.categoria ?? '—')
@@ -352,10 +352,12 @@ function Dashboard() {
     const catalogController = new AbortController()
     let activeController: AbortController | null = null
     let selectedFips = DEFAULT_FIPS
+    let availableCounties: County[] = []
 
     // Recibe un FIPS, consulta el resumen y las secciones asociadas, y muestra sus resultados.
     const loadCounty = async (fips: string): Promise<void> => {
       selectedFips = fips
+      countyPicker.value = fips
       activeController?.abort()
       activeController = new AbortController()
       const { signal } = activeController
@@ -370,7 +372,11 @@ function Dashboard() {
         createElement(CountyDistrictMap, {
           fips: Number(fips),
           countyLabel,
+          availableCounties,
           apiBaseUrl: API_ORIGIN,
+          onSelectCounty: (selectedFips: number) => {
+            void loadCounty(String(selectedFips))
+          },
         }),
       ))
       renderSummary(root, null, countyLabel)
@@ -467,6 +473,8 @@ function Dashboard() {
       const uniqueCounties = Array.from(
         new Map([...catalog.items, ...harris.items].map((county) => [county.fips, county])).values(),
       )
+      availableCounties = uniqueCounties
+      setText(root, 'map-subtitle', `Estados Unidos · ${uniqueCounties.length} regiones con información`)
       const options = uniqueCounties.map((county) => {
         const option = document.createElement('option')
         option.value = String(county.fips)

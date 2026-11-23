@@ -4,6 +4,14 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { GeoJsonLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
+import {
+  getDetailedCounties,
+  getStates,
+  type CountyCollection,
+  type CountyProperties,
+  type StateCollection,
+  type StateProperties,
+} from "../../services/mapService";
 import { getCountyAlerts, getCountyDistricts } from "../../services/countyDistrictService";
 import { COUNTY_MAP_STYLE_URL } from "../../services/mapService";
 import type {
@@ -13,6 +21,7 @@ import type {
   RiskCategory,
 } from "../../services/countyDistrictService";
 import { loadRivers, type RiverCollection } from "../../services/hydrographyService";
+import type { County } from "../../services/dashboardService";
 
 export type {
   AlertsResponse,
@@ -39,9 +48,106 @@ interface NormalizedDistrict {
 interface CountyDistrictMapProps {
   fips: number;
   countyLabel?: string;
+  availableCounties?: County[];
   apiBaseUrl?: string;
   riversGeoJson?: RiverCollection | null;
   onSelectDistrict?: (districtId: string | null) => void;
+  onSelectCounty?: (fips: number) => void;
+}
+
+type MapRegion = County & { center: [number, number] };
+type MapRegionLabel = MapRegion & { labelOffset: [number, number] };
+
+const COUNTY_MAP_CENTERS: Record<number, [number, number]> = {
+  12086: [-80.5, 25.6],
+  17031: [-87.7, 41.8],
+  22071: [-90.1, 30.0],
+  37129: [-77.9, 34.2],
+  45019: [-79.9, 32.8],
+  48113: [-96.8, 32.8],
+  48201: [-95.4, 29.8],
+  51710: [-76.3, 36.9],
+};
+const COUNTY_LABEL_OFFSETS: Record<number, [number, number]> = {
+  12086: [0, 22],
+  17031: [0, -20],
+  22071: [0, -30],
+  37129: [0, -30],
+  45019: [-42, -18],
+  48113: [-30, -20],
+  48201: [0, 30],
+  51710: [42, -18],
+};
+const REGION_LABEL_FALLBACK_OFFSETS: [number, number][] = [
+  [0, -36],
+  [40, 0],
+  [-40, 0],
+  [0, 36],
+  [50, -22],
+  [-50, -22],
+  [50, 22],
+  [-50, 22],
+  [68, -36],
+  [-68, -36],
+  [68, 36],
+  [-68, 36],
+  [0, -54],
+  [0, 54],
+];
+const COUNTY_BOUNDARIES_MIN_ZOOM = 5;
+const AUTO_DETAIL_MIN_ZOOM = 6.2;
+
+function layoutRegionLabels(regions: MapRegion[], map?: maplibregl.Map): MapRegionLabel[] {
+  if (!map) {
+    return regions.map((region) => ({
+      ...region,
+      labelOffset: COUNTY_LABEL_OFFSETS[region.fips] ?? [0, -18],
+    }));
+  }
+
+  const occupied: Array<{ left: number; right: number; top: number; bottom: number }> = [];
+  const { clientWidth, clientHeight } = map.getCanvas();
+  return [...regions]
+    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+    .map((region) => {
+      const label = region.nombre.replace(/\s+(County|Parish|city)$/i, "");
+      const point = map.project(region.center);
+      const width = Math.max(label.length * 6.5, 28) + 10;
+      const height = 18;
+      const offsets = [
+        COUNTY_LABEL_OFFSETS[region.fips] ?? [0, -18],
+        ...REGION_LABEL_FALLBACK_OFFSETS,
+      ];
+      let labelOffset = offsets[offsets.length - 1];
+
+      for (const [offsetX, offsetY] of offsets) {
+        const bounds = {
+          left: point.x + offsetX - width / 2,
+          right: point.x + offsetX + width / 2,
+          top: point.y + offsetY - height / 2,
+          bottom: point.y + offsetY + height / 2,
+        };
+        if (
+          bounds.left >= 0 &&
+          bounds.right <= clientWidth &&
+          bounds.top >= 0 &&
+          bounds.bottom <= clientHeight &&
+          !occupied.some(
+            (other) =>
+              bounds.left < other.right &&
+              bounds.right > other.left &&
+              bounds.top < other.bottom &&
+              bounds.bottom > other.top,
+          )
+        ) {
+          occupied.push(bounds);
+          labelOffset = [offsetX, offsetY];
+          break;
+        }
+      }
+
+      return { ...region, labelOffset };
+    });
 }
 
 const RGBA_BY_CATEGORY: Record<RiskCategory, [number, number, number]> = {
@@ -158,14 +264,19 @@ function lerpColor(
 export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
   fips,
   countyLabel,
+  availableCounties = [],
   apiBaseUrl,
   riversGeoJson = null,
   onSelectDistrict,
+  onSelectCounty,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const overlayRef = useRef<MapboxOverlay | null>(null);
   const popupRef = useRef<maplibregl.Popup | null>(null);
+  const previousFipsRef = useRef(fips);
+  const loadedFipsRef = useRef<number | null>(null);
+  const suppressAutoDetailRef = useRef(false);
 
   const [rawCollection, setRawCollection] = useState<DistrictFeatureCollection | null>(null);
   const [alertsByDistrict, setAlertsByDistrict] = useState<Map<string, CountyAlert[]>>(new Map());
@@ -173,6 +284,13 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
     source: DistrictFeatureCollection;
     features: RiverCollection;
   } | null>(null);
+  const [stateGeography, setStateGeography] = useState<StateCollection | null>(null);
+  const [countyGeography, setCountyGeography] = useState<{
+    bounds: string;
+    collection: CountyCollection;
+  } | null>(null);
+  const [overviewMapError, setOverviewMapError] = useState<string | null>(null);
+  const [countyBoundaryError, setCountyBoundaryError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [riverError, setRiverError] = useState<string | null>(null);
@@ -188,8 +306,30 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
   const [showRivers, setShowRivers] = useState<boolean>(true);
   const [showPoints, setShowPoints] = useState<boolean>(true);
   const [relativeScale, setRelativeScale] = useState<boolean>(false);
-  const [is3D, setIs3D] = useState<boolean>(false);
+  const [showNationalOverview, setShowNationalOverview] = useState(availableCounties.length > 1);
   const [labelRevision, setLabelRevision] = useState(0);
+  const [mapRegionLabels, setMapRegionLabels] = useState<MapRegionLabel[]>([]);
+
+  useEffect(() => {
+    if (availableCounties.length < 2) return;
+    const controller = new AbortController();
+    getStates(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setStateGeography(data);
+          setOverviewMapError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) {
+          setOverviewMapError(
+            err instanceof Error ? err.message : "No se pudieron cargar los límites estatales.",
+          );
+        }
+      });
+
+    return () => controller.abort();
+  }, [availableCounties.length]);
 
   useEffect(() => {
     let cancelled = false;
@@ -203,6 +343,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
       setLoading(true);
       setError(null);
       setRiverError(null);
+      loadedFipsRef.current = null;
       setRawCollection(null);
       setAlertsByDistrict(new Map());
       try {
@@ -219,6 +360,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
         }
 
         if (!cancelled) {
+          loadedFipsRef.current = fips;
           setRawCollection(distData);
           setAlertsByDistrict(mapAlerts);
         }
@@ -304,6 +446,114 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
     [rawCollection, riverResult, riversGeoJson],
   );
 
+  const mapRegions = useMemo<MapRegion[]>(
+    () =>
+      availableCounties.flatMap((county) => {
+        const center = COUNTY_MAP_CENTERS[county.fips];
+        return center ? [{ ...county, center }] : [];
+      }),
+    [availableCounties],
+  );
+
+  useEffect(() => {
+    setMapRegionLabels(layoutRegionLabels(mapRegions, mapRef.current ?? undefined));
+  }, [labelRevision, mapRegions]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || map.getZoom() < COUNTY_BOUNDARIES_MIN_ZOOM) {
+      setCountyGeography(null);
+      setCountyBoundaryError(null);
+      return;
+    }
+
+    const [[west, south], [east, north]] = map.getBounds().toArray();
+    const countyBounds = [
+      Math.max(-125, west),
+      Math.max(24, south),
+      Math.min(-66, east),
+      Math.min(50, north),
+    ].map((value) => value.toFixed(5)).join(",");
+    const [clippedWest, clippedSouth, clippedEast, clippedNorth] = countyBounds
+      .split(",")
+      .map(Number);
+    if (clippedWest >= clippedEast || clippedSouth >= clippedNorth) {
+      setCountyGeography(null);
+      setCountyBoundaryError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const zoom = map.getZoom();
+    const offset = Math.max(0.0001, 0.008 / 2 ** (zoom - 2)).toFixed(6);
+    setCountyGeography(null);
+    setCountyBoundaryError(null);
+
+    const timeout = window.setTimeout(() => {
+      getDetailedCounties(countyBounds, offset, controller.signal)
+        .then((collection) => {
+          if (!controller.signal.aborted) {
+            setCountyGeography({ bounds: countyBounds, collection });
+          }
+        })
+        .catch((err: unknown) => {
+          if (!controller.signal.aborted) {
+            setCountyBoundaryError(
+              err instanceof Error
+                ? `No se pudieron cargar las divisiones de condados: ${err.message}`
+                : "No se pudieron cargar las divisiones de condados.",
+            );
+          }
+        });
+    }, 250);
+
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [labelRevision]);
+
+  useEffect(() => {
+    if (previousFipsRef.current !== fips) {
+      previousFipsRef.current = fips;
+      setShowNationalOverview(false);
+    }
+  }, [fips]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (
+      !map ||
+      suppressAutoDetailRef.current ||
+      !showNationalOverview ||
+      map.getZoom() < AUTO_DETAIL_MIN_ZOOM
+    ) return;
+
+    const canvas = map.getCanvas();
+    const centerX = canvas.clientWidth / 2;
+    const centerY = canvas.clientHeight / 2;
+    const closestRegion = mapRegions
+      .map((region) => {
+        const point = map.project(region.center);
+        const deltaX = point.x - centerX;
+        const deltaY = point.y - centerY;
+        return { region, deltaX, deltaY, point };
+      })
+      .filter(({ point }) =>
+        point.x >= 0 &&
+        point.x <= canvas.clientWidth &&
+        point.y >= 0 &&
+        point.y <= canvas.clientHeight,
+      )
+      .sort((a, b) =>
+        a.deltaX ** 2 + a.deltaY ** 2 - (b.deltaX ** 2 + b.deltaY ** 2),
+      )[0]?.region;
+
+    if (!closestRegion) return;
+    setShowNationalOverview(false);
+    if (closestRegion.fips !== fips) onSelectCounty?.(closestRegion.fips);
+  }, [fips, labelRevision, mapRegions, onSelectCounty, showNationalOverview]);
+
   const getDistrictColor = useMemo(() => {
     return (d: NormalizedDistrict): [number, number, number] => {
       if (!relativeScale) return RGBA_BY_CATEGORY[d.category];
@@ -385,11 +635,11 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: COUNTY_MAP_STYLE_URL,
-      center: [-95.46, 29.75],
-      zoom: 9.5,
+      center: availableCounties.length > 1 ? [-98.5, 39.5] : [-95.46, 29.75],
+      zoom: availableCounties.length > 1 ? 3.2 : 9.5,
     });
 
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+    map.addControl(new maplibregl.NavigationControl(), "top-right");
     map.addControl(new maplibregl.ScaleControl(), "bottom-right");
     const updateLabels = () => setLabelRevision((revision) => revision + 1);
     map.on("moveend", updateLabels);
@@ -400,6 +650,12 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
       layers: [],
       getTooltip: ({ object }: { object?: unknown }) => {
         if (!object || typeof object !== "object") return null;
+        if ("fips" in object && "etiqueta" in object) {
+          const region = object as (typeof mapRegions)[number];
+          return {
+            html: `<div><strong>${escapeHtml(region.nombre)}, ${escapeHtml(region.estado)}</strong><br>Riesgo: ${escapeHtml(region.categoria ?? "Sin categoría")}</div>`,
+          };
+        }
         if ("properties" in object && object.properties && typeof object.properties === "object") {
           const props = object.properties as Record<string, unknown>;
           if ("nombre" in props && !("score" in props)) {
@@ -444,6 +700,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
     map.addControl(overlay);
     mapRef.current = map;
     overlayRef.current = overlay;
+    setLabelRevision((revision) => revision + 1);
 
     return () => {
       if (popupRef.current) popupRef.current.remove();
@@ -452,24 +709,16 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
       mapRef.current = null;
       overlayRef.current = null;
     };
-  }, []);
+  }, [availableCounties.length]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !districts.length) return;
+    if (!map || showNationalOverview || !districts.length || loadedFipsRef.current !== fips) return;
     const bounds = computeBounds(districts);
     if (bounds) {
-      map.fitBounds(bounds, { padding: 60, duration: 750 });
+      map.fitBounds(bounds, { padding: 60, maxZoom: 10.5, duration: 750 });
     }
-  }, [districts]);
-
-  useEffect(() => {
-    mapRef.current?.easeTo({
-      pitch: is3D ? 55 : 0,
-      bearing: is3D ? -18 : 0,
-      duration: 600,
-    });
-  }, [is3D]);
+  }, [districts, fips, showNationalOverview]);
 
   useEffect(() => {
     const overlay = overlayRef.current;
@@ -482,15 +731,104 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
       properties: d,
     }));
 
-    const layers = [
+    const layers = [];
+    if (stateGeography) {
+      layers.push(
+        new GeoJsonLayer<StateProperties>({
+          id: "us-state-boundaries",
+          data: stateGeography,
+          filled: showNationalOverview,
+          stroked: true,
+          getFillColor: [238, 243, 238, 255],
+          getLineColor: [122, 151, 139, 230],
+          getLineWidth: 1,
+          lineWidthMinPixels: 0.8,
+          pickable: false,
+        }),
+      );
+    }
+
+    const map = mapRef.current;
+    const zoom = map?.getZoom() ?? 0;
+    if (
+      map &&
+      zoom >= COUNTY_BOUNDARIES_MIN_ZOOM &&
+      countyGeography
+    ) {
+      const [[west, south], [east, north]] = map.getBounds().toArray();
+      const visibleBounds = [
+        Math.max(-125, west),
+        Math.max(24, south),
+        Math.min(-66, east),
+        Math.min(50, north),
+      ].map((value) => value.toFixed(5)).join(",");
+      if (countyGeography.bounds === visibleBounds) {
+        layers.push(
+          new GeoJsonLayer<CountyProperties>({
+            id: "census-county-boundaries",
+            data: countyGeography.collection,
+            filled: false,
+            stroked: true,
+            getLineColor: [98, 132, 120, 175],
+            getLineWidth: 0.8,
+            lineWidthMinPixels: 0.65,
+            pickable: false,
+          }),
+        );
+      }
+    }
+
+    layers.push(
+      new ScatterplotLayer({
+        id: "available-county-regions",
+        data: mapRegions,
+        pickable: true,
+        visible: showNationalOverview,
+        getPosition: (region: (typeof mapRegions)[number]) => region.center,
+        getRadius: (region: (typeof mapRegions)[number]) => region.fips === fips ? 13 : 11,
+        radiusUnits: "pixels",
+        getFillColor: (region: (typeof mapRegions)[number]) => [
+          ...RGBA_BY_CATEGORY[normalizeCategory(region.categoria, region.score ?? 50)],
+          255,
+        ],
+        stroked: true,
+        getLineColor: [255, 255, 255, 255],
+        lineWidthMinPixels: 2,
+        autoHighlight: true,
+        onClick: (info) => {
+          const region = info.object as (typeof mapRegions)[number] | undefined;
+          if (!region) return;
+          setShowNationalOverview(false);
+          setSelection(null);
+          onSelectCounty?.(region.fips);
+        },
+      }),
+
+      new TextLayer({
+        id: "available-county-labels",
+        data: mapRegionLabels,
+        pickable: false,
+        visible: showNationalOverview,
+        getPosition: (region: (typeof mapRegionLabels)[number]) => region.center,
+        getText: (region: (typeof mapRegionLabels)[number]) =>
+          region.nombre.replace(/\s+(County|Parish|city)$/i, ""),
+        getSize: 13,
+        getPixelOffset: (region: (typeof mapRegionLabels)[number]) => region.labelOffset,
+        getColor: [15, 23, 42, 255],
+        getTextAnchor: "middle",
+        getAlignmentBaseline: "center",
+        fontFamily: "Arial, sans-serif",
+        fontWeight: 700,
+        outlineWidth: 4,
+        outlineColor: [255, 255, 255, 255],
+        fontSettings: { sdf: true, fontSize: 64, buffer: 8 },
+      }),
+
       new GeoJsonLayer({
         id: "districts-polygons",
         data: { type: "FeatureCollection", features: polygonFeatures },
         pickable: true,
-        visible: showDistricts,
-        extruded: is3D,
-        getElevation: (f: { properties?: NormalizedDistrict | null }) =>
-          (f.properties?.score ?? 0) * 90,
+        visible: showDistricts && !showNationalOverview,
         getFillColor: (f: { properties?: NormalizedDistrict | null }) => {
           const d = f.properties;
           if (!d) return [46, 160, 102, 210];
@@ -512,12 +850,10 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
           return d.id === selectedId ? 4 : d.alerts.length > 0 ? 2.5 : 1.5;
         },
         lineWidthUnits: "pixels",
-        transitions: { getElevation: 450 },
         updateTriggers: {
           getFillColor: [selectedId, relativeScale, scoreRange],
           getLineColor: [selectedId, relativeScale, scoreRange],
           getLineWidth: [selectedId],
-          extruded: [is3D],
         },
         onClick: (info) => {
           const obj = info.object as { properties?: NormalizedDistrict | null } | undefined;
@@ -531,7 +867,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
         id: "rivers-corridors",
         data: riverData,
         pickable: true,
-        visible: showRivers,
+        visible: showRivers && !showNationalOverview,
         getLineColor: [14, 165, 233, 210],
         getLineWidth: 3,
         lineWidthUnits: "pixels",
@@ -541,7 +877,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
         id: "district-centroids",
         data: districts,
         pickable: true,
-        visible: showPoints,
+        visible: showPoints && !showNationalOverview,
         getPosition: (d: NormalizedDistrict) => d.center,
         getRadius: (d: NormalizedDistrict) =>
           d.id === selectedId ? 10 : d.alerts.length > 0 ? 8 : 6,
@@ -564,7 +900,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
         id: "district-labels",
         data: (() => {
           const map = mapRef.current;
-          if (!map || !showPoints) return [];
+          if (!map || !showPoints || showNationalOverview) return [];
 
           const occupied: Array<{ left: number; right: number; top: number; bottom: number }> = [];
           const visible: NormalizedDistrict[] = [];
@@ -615,7 +951,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
           return visible;
         })(),
         pickable: false,
-        visible: showPoints,
+        visible: showPoints && !showNationalOverview,
         getPosition: (d: NormalizedDistrict) => d.center,
         getText: (d: NormalizedDistrict) =>
           d.alerts.length > 0 ? `${d.nombre} (${d.alerts.length}⚠)` : d.nombre,
@@ -630,22 +966,28 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
         outlineColor: [255, 255, 255, 255],
         fontSettings: { sdf: true, fontSize: 64, buffer: 8 },
       }),
-    ];
+    );
 
     overlay.setProps({ layers });
   }, [
     districts,
     riverData,
+    stateGeography,
+    countyGeography,
+    mapRegions,
+    mapRegionLabels,
     selectedId,
     focusDistrict,
     showDistricts,
     showRivers,
     showPoints,
+    showNationalOverview,
     relativeScale,
-    is3D,
     getDistrictColor,
     scoreRange,
     labelRevision,
+    fips,
+    onSelectCounty,
   ]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -666,86 +1008,126 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
     [districts]
   );
 
+  const returnToNationalOverview = () => {
+    setSelection(null);
+    popupRef.current?.remove();
+    onSelectDistrict?.(null);
+    const map = mapRef.current;
+    if (!map) {
+      setShowNationalOverview(true);
+      return;
+    }
+
+    suppressAutoDetailRef.current = true;
+    map.once("moveend", () => {
+      suppressAutoDetailRef.current = false;
+      setShowNationalOverview(true);
+    });
+    map.flyTo({
+      center: [-98.5, 39.5],
+      zoom: 3.2,
+      pitch: 0,
+      bearing: 0,
+      duration: 750,
+    });
+  };
+
   return (
     <div className="dashboard-county-map">
       <div className="county-map-toolbar">
         <div className="county-map-summary">
           <span className="county-map-county">
-            {countyLabel ?? `FIPS ${fips}`}
+            {showNationalOverview ? "Estados Unidos" : countyLabel ?? `FIPS ${fips}`}
           </span>
           <span>·</span>
-          <span>{districts.length} distritos</span>
-          <span>·</span>
-          <span className="county-map-alert-count">
-            {totalCountyAlerts} {totalCountyAlerts === 1 ? "alerta activa" : "alertas activas"}
-          </span>
+          {showNationalOverview ? (
+            <span>{mapRegions.length} regiones con información</span>
+          ) : (
+            <>
+              <span>{districts.length} distritos</span>
+              <span>·</span>
+              <span className="county-map-alert-count">
+                {totalCountyAlerts} {totalCountyAlerts === 1 ? "alerta activa" : "alertas activas"}
+              </span>
+            </>
+          )}
           <span className="county-map-simulated">Riesgo y alertas simulados</span>
         </div>
 
-        <div className="county-map-controls">
-          <button
-            type="button"
-            onClick={() => setShowDistricts((v) => !v)}
-            className={`county-map-toggle${showDistricts ? " is-active" : ""}`}
-          >
-            Distritos
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowRivers((v) => !v)}
-            className={`county-map-toggle${showRivers ? " is-active" : ""}`}
-          >
-            Ríos / Cauces
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowPoints((v) => !v)}
-            className={`county-map-toggle${showPoints ? " is-active" : ""}`}
-          >
-            Puntos y alertas
-          </button>
-          <button
-            type="button"
-            onClick={() => setRelativeScale((v) => !v)}
-            className={`county-map-toggle${relativeScale ? " is-active" : ""}`}
-          >
-            Escala relativa
-          </button>
-          <button
-            type="button"
-            onClick={() => setIs3D((v) => !v)}
-            className={`county-map-toggle${is3D ? " is-active" : ""}`}
-          >
-            3D
-          </button>
-        </div>
+        {showNationalOverview ? (
+          <span className="county-map-overview-hint">Selecciona un punto para ver el mapa de riesgo</span>
+        ) : (
+          <div className="county-map-controls">
+            {availableCounties.length > 1 && (
+              <button type="button" onClick={returnToNationalOverview} className="county-map-toggle">
+                Estados Unidos
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowDistricts((v) => !v)}
+              className={`county-map-toggle${showDistricts ? " is-active" : ""}`}
+            >
+              Distritos
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowRivers((v) => !v)}
+              className={`county-map-toggle${showRivers ? " is-active" : ""}`}
+            >
+              Ríos / Cauces
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPoints((v) => !v)}
+              className={`county-map-toggle${showPoints ? " is-active" : ""}`}
+            >
+              Puntos y alertas
+            </button>
+            <button
+              type="button"
+              onClick={() => setRelativeScale((v) => !v)}
+              className={`county-map-toggle${relativeScale ? " is-active" : ""}`}
+            >
+              Escala relativa
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="county-map-stage">
-        <form onSubmit={handleSearchSubmit} className="county-map-search">
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchState({ fips, query: e.target.value })}
-            placeholder="Buscar distrito o río (Enter)"
-            className="w-full rounded-lg border border-slate-300 bg-white/95 px-3 py-1.5 text-xs text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-          />
-        </form>
+        {!showNationalOverview && (
+          <form onSubmit={handleSearchSubmit} className="county-map-search">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchState({ fips, query: e.target.value })}
+              placeholder="Buscar distrito o río (Enter)"
+              className="w-full rounded-lg border border-slate-300 bg-white/95 px-3 py-1.5 text-xs text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+            />
+          </form>
+        )}
 
-        {loading && (
+        {loading && !showNationalOverview && (
           <div className="county-map-loading">
             Cargando distritos, ríos y alertas del condado…
           </div>
         )}
 
-        {error && !loading && (
+        {error && !loading && !showNationalOverview && (
           <div className="county-map-error" role="alert">
             {error}
           </div>
         )}
 
-        {riverError && !loading && (
+        {riverError && !loading && !showNationalOverview && (
           <div className="county-map-river-warning" role="status">{riverError}</div>
+        )}
+        {overviewMapError && showNationalOverview && (
+          <div className="county-map-river-warning" role="status">{overviewMapError}</div>
+        )}
+        {countyBoundaryError && (
+          <div className="county-map-river-warning" role="status">{countyBoundaryError}</div>
         )}
         <div ref={containerRef} className="county-map-canvas" />
       </div>
@@ -758,7 +1140,9 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
           <span><i className="county-map-swatch is-very-high" /> Muy alto (≥80)</span>
         </div>
         <span className="county-map-legend-note">
-          Ríos del NHD (USGS) · Haz clic en un distrito para ver exposición y alertas.
+          {showNationalOverview
+            ? "Selecciona un condado para ver distritos, ríos, alertas y exposición."
+            : "Ríos del NHD (USGS) · Haz clic en un distrito para ver exposición y alertas."}
         </span>
       </div>
     </div>
