@@ -432,6 +432,22 @@ a {
   background: #fff;
 }
 
+.dashboard-county-map.is-fullscreen {
+  position: fixed;
+  z-index: 1000;
+  inset: 12px;
+  min-height: 0;
+  height: auto;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 100vmax rgb(15 23 42 / 58%),
+    0 14px 40px rgb(15 23 42 / 25%);
+}
+
+.dashboard-county-map.is-fullscreen .county-map-stage {
+  min-height: 0;
+}
+
 .county-map-toolbar,
 .county-map-legend {
   display: flex;
@@ -503,6 +519,44 @@ a {
   border-color: #9dcbd2;
   background: #eaf6f8;
   color: #0e6f7e;
+}
+
+.county-map-fullscreen-toggle {
+  position: absolute;
+  z-index: 4;
+  top: 110px;
+  right: 10px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  place-items: center;
+  border: 1px solid #dce5e8;
+  border-radius: 4px;
+  background: #fff;
+  color: #526977;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 14%);
+}
+
+.county-map-fullscreen-toggle:hover {
+  background: #f3f7f5;
+  color: #0e6f7e;
+}
+
+.county-map-fullscreen-toggle:focus-visible {
+  outline: 2px solid #0e6f7e;
+  outline-offset: 2px;
+}
+
+.county-map-fullscreen-toggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
 }
 
 .county-map-stage {
@@ -592,10 +646,10 @@ a {
   border-radius: 2px;
 }
 
-.county-map-swatch.is-low { background: #2ea066; }
-.county-map-swatch.is-moderate { background: #e0ac28; }
-.county-map-swatch.is-high { background: #e87024; }
-.county-map-swatch.is-very-high { background: #d63636; }
+.county-map-swatch.is-low { background: #b7d5be; }
+.county-map-swatch.is-moderate { background: #f0dfab; }
+.county-map-swatch.is-high { background: #f2bd84; }
+.county-map-swatch.is-very-high { background: #de9996; }
 
 .county-map-legend-note {
   color: #8491a0;
@@ -1342,6 +1396,10 @@ a {
 
   .dashboard-county-map {
     min-height: 320px;
+  }
+
+  .dashboard-county-map.is-fullscreen {
+    inset: 5px;
   }
 
   .dashboard-map-root {

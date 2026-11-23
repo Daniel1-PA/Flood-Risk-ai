@@ -151,10 +151,10 @@ function layoutRegionLabels(regions: MapRegion[], map?: maplibregl.Map): MapRegi
 }
 
 const RGBA_BY_CATEGORY: Record<RiskCategory, [number, number, number]> = {
-  Bajo: [46, 160, 102],
-  Moderado: [224, 172, 40],
-  Alto: [232, 112, 36],
-  "Muy alto": [214, 54, 54],
+  Bajo: [183, 213, 190],
+  Moderado: [240, 223, 171],
+  Alto: [242, 189, 132],
+  "Muy alto": [222, 153, 150],
 };
 
 const BADGE_CLASSES: Record<RiskCategory, string> = {
@@ -274,6 +274,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const overlayRef = useRef<MapboxOverlay | null>(null);
   const popupRef = useRef<maplibregl.Popup | null>(null);
+  const fullscreenButtonRef = useRef<HTMLButtonElement | null>(null);
   const previousFipsRef = useRef(fips);
   const loadedFipsRef = useRef<number | null>(null);
   const suppressAutoDetailRef = useRef(false);
@@ -307,8 +308,33 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
   const [showPoints, setShowPoints] = useState<boolean>(true);
   const [relativeScale, setRelativeScale] = useState<boolean>(false);
   const [showNationalOverview, setShowNationalOverview] = useState(availableCounties.length > 1);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [labelRevision, setLabelRevision] = useState(0);
   const [mapRegionLabels, setMapRegionLabels] = useState<MapRegionLabel[]>([]);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    const resizeMap = () => mapRef.current?.resize();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsFullscreen(false);
+    };
+
+    document.body.style.overflow = "hidden";
+    window.addEventListener("resize", resizeMap);
+    window.addEventListener("keydown", handleKeyDown);
+    const frame = window.requestAnimationFrame(resizeMap);
+    fullscreenButtonRef.current?.focus();
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("resize", resizeMap);
+      window.removeEventListener("keydown", handleKeyDown);
+      window.cancelAnimationFrame(frame);
+      window.requestAnimationFrame(resizeMap);
+    };
+  }, [isFullscreen]);
 
   useEffect(() => {
     if (availableCounties.length < 2) return;
@@ -831,16 +857,16 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
         visible: showDistricts && !showNationalOverview,
         getFillColor: (f: { properties?: NormalizedDistrict | null }) => {
           const d = f.properties;
-          if (!d) return [46, 160, 102, 210];
+          if (!d) return [183, 213, 190, 210];
           const [r, g, b] = getDistrictColor(d);
           const alpha = d.id === selectedId ? 245 : d.alerts.length > 0 ? 225 : 210;
           return [r, g, b, alpha];
         },
         getLineColor: (f: { properties?: NormalizedDistrict | null }) => {
           const d = f.properties;
-          if (!d) return [46, 160, 102, 230];
+          if (!d) return [183, 213, 190, 230];
           if (d.id === selectedId) return [14, 116, 144, 255];
-          if (d.hasSevereAlert) return [185, 28, 28, 255];
+          if (d.hasSevereAlert) return [193, 103, 101, 255];
           const [r, g, b] = getDistrictColor(d);
           return [r, g, b, 230];
         },
@@ -868,7 +894,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
         data: riverData,
         pickable: true,
         visible: showRivers && !showNationalOverview,
-        getLineColor: [14, 165, 233, 210],
+        getLineColor: [112, 177, 196, 220],
         getLineWidth: 3,
         lineWidthUnits: "pixels",
       }),
@@ -885,7 +911,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
         getFillColor: (d: NormalizedDistrict) => [...getDistrictColor(d), 255],
         stroked: true,
         getLineColor: (d: NormalizedDistrict) =>
-          d.hasSevereAlert ? [220, 38, 38, 255] : [255, 255, 255, 255],
+          d.hasSevereAlert ? [193, 103, 101, 255] : [255, 255, 255, 255],
         lineWidthMinPixels: 2,
         updateTriggers: {
           getRadius: [selectedId],
@@ -1033,7 +1059,12 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
   };
 
   return (
-    <div className="dashboard-county-map">
+    <div
+      className={`dashboard-county-map${isFullscreen ? " is-fullscreen" : ""}`}
+      role={isFullscreen ? "dialog" : undefined}
+      aria-modal={isFullscreen || undefined}
+      aria-label={isFullscreen ? "Mapa de riesgo a pantalla completa" : undefined}
+    >
       <div className="county-map-toolbar">
         <div className="county-map-summary">
           <span className="county-map-county">
@@ -1130,6 +1161,19 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
           <div className="county-map-river-warning" role="status">{countyBoundaryError}</div>
         )}
         <div ref={containerRef} className="county-map-canvas" />
+        <button
+          ref={fullscreenButtonRef}
+          type="button"
+          className="county-map-fullscreen-toggle"
+          onClick={() => setIsFullscreen((fullscreen) => !fullscreen)}
+          aria-pressed={isFullscreen}
+          aria-label={isFullscreen ? "Cerrar pantalla completa del mapa" : "Abrir mapa a pantalla completa"}
+          title={isFullscreen ? "Cerrar pantalla completa" : "Abrir pantalla completa"}
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3" />
+          </svg>
+        </button>
       </div>
 
       <div className="county-map-legend">
