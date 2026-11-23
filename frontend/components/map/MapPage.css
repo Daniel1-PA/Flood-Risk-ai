@@ -82,7 +82,7 @@
 .map-message,
 .map-hint {
   border: 1px solid rgb(210 222 214 / 92%);
-  background: rgb(248 249 243 / 95%);
+  background: #f8f9f3;
   box-shadow: 0 2px 7px rgb(50 76 64 / 8%);
 }
 

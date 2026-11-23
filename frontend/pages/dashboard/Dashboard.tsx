@@ -1,5 +1,17 @@
 import { createElement, lazy, Suspense, useEffect, useId } from 'react'
 import { createRoot } from 'react-dom/client'
+import {
+  API_ORIGIN,
+  getCountyCatalog,
+  getCountyDashboardAlerts,
+  getCountyForecast,
+  getCountySummary,
+  getInsurancePlan,
+  searchCounties,
+  type AlertsResponse,
+  type InsurancePlan,
+  type Summary,
+} from '../../services/dashboardService'
 // Vite resolves the ?raw suffix at build time; TypeScript may lack its client declarations.
 // @ts-ignore
 import dashboardHtml from './dashboard.html?raw'
@@ -12,68 +24,8 @@ const CountyDistrictMap = lazy(() =>
   })),
 )
 
-const API_ORIGIN = 'http://localhost:8000'
-const API_BASE = `${API_ORIGIN}/api/v1`
 const DEFAULT_FIPS = '48201'
 const SVG_NS = 'http://www.w3.org/2000/svg'
-
-type County = {
-  fips: number
-  etiqueta: string
-  nombre: string
-  estado: string
-}
-
-type Summary = {
-  fips: number
-  condado: string
-  anio_dato: number
-  total_distritos: number
-  indice_general: number
-  indice_anterior: number
-  categoria: string
-  variacion_anual_pct: number
-  serie: Array<[number, number | null]>
-  eventos_historicos: number
-  ventana_eventos: [number, number]
-  reclamos_nfip: number
-  pagado_nfip_usd: number
-}
-
-type Alert = {
-  id: string
-  titulo: string
-  descripcion: string
-  severidad: 'Severa' | 'Moderada'
-  hace_minutos: number
-}
-
-type AlertsResponse = {
-  total: number
-  severas: number
-  moderadas: number
-  alertas: Alert[]
-}
-
-type Forecast = {
-  probabilidad_inundacion_pct: number
-  confianza_modelo_pct: number
-  titulo_tendencia: string
-  resumen_hidrologico: string
-}
-
-type InsurancePlan = {
-  poliza: string
-  descripcion: string
-  bullets: string[]
-  disclaimer: string
-}
-
-async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, { signal })
-  if (!response.ok) throw new Error(`La API respondió con estado ${response.status}`)
-  return (await response.json()) as T
-}
 
 // Recibe un número y devuelve su representación localizada.
 function formatNumber(value: number | undefined, digits = 0): string {
@@ -438,11 +390,10 @@ function Dashboard() {
       setVisible(root, 'insurance-body', false)
       setApiNotice(root, '')
 
-      const encodedFips = encodeURIComponent(fips)
       const [summaryResult, alertsResult, forecastResult] = await Promise.allSettled([
-        getJson<Summary>(`/condados/${encodedFips}/resumen`, signal),
-        getJson<AlertsResponse>(`/condados/${encodedFips}/alertas?n=3`, signal),
-        getJson<Forecast>(`/condados/${encodedFips}/pronostico`, signal),
+        getCountySummary(fips, signal),
+        getCountyDashboardAlerts(fips, signal),
+        getCountyForecast(fips, signal),
       ])
       if (signal.aborted) return
 
@@ -478,10 +429,12 @@ function Dashboard() {
 
       let insurance: InsurancePlan | null = null
       if (summary) {
-        const query = new URLSearchParams({ categoria: summary.categoria })
-        if (fips === DEFAULT_FIPS) query.set('bayou', 'Brays Bayou')
         try {
-          insurance = await getJson<InsurancePlan>(`/seguro?${query}`, signal)
+          insurance = await getInsurancePlan(
+            summary.categoria,
+            fips === DEFAULT_FIPS ? 'Brays Bayou' : null,
+            signal,
+          )
         } catch {
           if (signal.aborted) return
           failed = true
@@ -506,8 +459,8 @@ function Dashboard() {
     // Recibe los catálogos del backend, llena el selector y carga Harris County al iniciar.
     const loadCatalog = async (): Promise<void> => {
       const [catalog, harris] = await Promise.all([
-        getJson<{ items: County[] }>('/condados?limit=50', catalogController.signal),
-        getJson<{ items: County[] }>('/condados?q=Harris&estado=TX&limit=5', catalogController.signal),
+        getCountyCatalog(catalogController.signal),
+        searchCounties('Harris', 'TX', 5, catalogController.signal),
       ])
       if (catalogController.signal.aborted) return
 

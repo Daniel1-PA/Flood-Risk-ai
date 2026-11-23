@@ -4,52 +4,24 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { GeoJsonLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
-import { loadRivers, type RiverCollection } from "./hydrography";
+import { getCountyAlerts, getCountyDistricts } from "../../services/countyDistrictService";
+import { COUNTY_MAP_STYLE_URL } from "../../services/mapService";
+import type {
+  AlertsResponse,
+  CountyAlert,
+  DistrictFeatureCollection,
+  RiskCategory,
+} from "../../services/countyDistrictService";
+import { loadRivers, type RiverCollection } from "../../services/hydrographyService";
 
-export type RiskCategory = "Bajo" | "Moderado" | "Alto" | "Muy alto";
-
-export interface DistrictProperties {
-  id: string;
-  nombre: string;
-  bayou: string;
-  score: number;
-  categoria?: string;
-  factores?: string[];
-  centroide?: [number, number];
-}
-
-export interface DistrictFeature {
-  type: "Feature";
-  id?: string | number;
-  properties: DistrictProperties;
-  geometry: GeoJSON.Geometry;
-}
-
-export interface DistrictFeatureCollection {
-  type: "FeatureCollection";
-  fips: number;
-  total?: number;
-  simulado?: boolean;
-  features: DistrictFeature[];
-}
-
-export interface CountyAlert {
-  id: string;
-  distrito_id: string;
-  titulo: string;
-  descripcion: string;
-  severidad: "Severa" | "Moderada" | string;
-  hora_local: string;
-  hace_minutos: number;
-}
-
-export interface AlertsResponse {
-  total: number;
-  severas: number;
-  moderadas: number;
-  alertas: CountyAlert[];
-  simulado?: boolean;
-}
+export type {
+  AlertsResponse,
+  CountyAlert,
+  DistrictFeature,
+  DistrictFeatureCollection,
+  DistrictProperties,
+  RiskCategory,
+} from "../../services/countyDistrictService";
 
 interface NormalizedDistrict {
   id: string;
@@ -217,9 +189,11 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
   const [showPoints, setShowPoints] = useState<boolean>(true);
   const [relativeScale, setRelativeScale] = useState<boolean>(false);
   const [is3D, setIs3D] = useState<boolean>(false);
+  const [labelRevision, setLabelRevision] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     if (popupRef.current) {
       popupRef.current.remove();
       popupRef.current = null;
@@ -232,21 +206,12 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
       setRawCollection(null);
       setAlertsByDistrict(new Map());
       try {
-        const [distRes, alertsRes] = await Promise.all([
-          fetch(`${apiBaseUrl}/api/v1/condados/${fips}/distritos?limit=50`),
-          fetch(`${apiBaseUrl}/api/v1/condados/${fips}/alertas?n=10&severidad=todas`),
+        const [distData, alertsData]: [DistrictFeatureCollection, AlertsResponse] = await Promise.all([
+          getCountyDistricts(fips, controller.signal, apiBaseUrl),
+          getCountyAlerts(fips, controller.signal, apiBaseUrl),
         ]);
 
-        if (!distRes.ok) {
-          throw new Error(`No se pudieron cargar los distritos (HTTP ${distRes.status})`);
-        }
-        if (!alertsRes.ok) {
-          throw new Error(`No se pudieron cargar las alertas (HTTP ${alertsRes.status})`);
-        }
-        const distData: DistrictFeatureCollection = await distRes.json();
-
         const mapAlerts = new Map<string, CountyAlert[]>();
-        const alertsData: AlertsResponse = await alertsRes.json();
         for (const al of alertsData.alertas ?? []) {
           const arr = mapAlerts.get(al.distrito_id) ?? [];
           arr.push(al);
@@ -271,6 +236,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
     loadCountyData();
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [fips, apiBaseUrl]);
 
@@ -383,7 +349,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
          </ul>`
       : "";
 
-    popupRef.current = new maplibregl.Popup({ closeButton: true, offset: 14, maxWidth: "300px" })
+    popupRef.current = new maplibregl.Popup({ closeButton: true, offset: 14, maxWidth: "340px" })
       .setLngLat(d.center)
       .setHTML(
         `<div class="county-map-popup">
@@ -418,16 +384,19 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
 
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
+      style: COUNTY_MAP_STYLE_URL,
       center: [-95.46, 29.75],
       zoom: 9.5,
     });
 
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
     map.addControl(new maplibregl.ScaleControl(), "bottom-right");
+    const updateLabels = () => setLabelRevision((revision) => revision + 1);
+    map.on("moveend", updateLabels);
 
     const overlay = new MapboxOverlay({
       interleaved: false,
+      useDevicePixels: true,
       layers: [],
       getTooltip: ({ object }: { object?: unknown }) => {
         if (!object || typeof object !== "object") return null;
@@ -478,6 +447,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
 
     return () => {
       if (popupRef.current) popupRef.current.remove();
+      map.off("moveend", updateLabels);
       map.remove();
       mapRef.current = null;
       overlayRef.current = null;
@@ -523,9 +493,9 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
           (f.properties?.score ?? 0) * 90,
         getFillColor: (f: { properties?: NormalizedDistrict | null }) => {
           const d = f.properties;
-          if (!d) return [46, 160, 102, 105];
+          if (!d) return [46, 160, 102, 210];
           const [r, g, b] = getDistrictColor(d);
-          const alpha = d.id === selectedId ? 195 : d.alerts.length > 0 ? 145 : 105;
+          const alpha = d.id === selectedId ? 245 : d.alerts.length > 0 ? 225 : 210;
           return [r, g, b, alpha];
         },
         getLineColor: (f: { properties?: NormalizedDistrict | null }) => {
@@ -592,21 +562,73 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
 
       new TextLayer({
         id: "district-labels",
-        data: districts,
+        data: (() => {
+          const map = mapRef.current;
+          if (!map || !showPoints) return [];
+
+          const occupied: Array<{ left: number; right: number; top: number; bottom: number }> = [];
+          const visible: NormalizedDistrict[] = [];
+          const candidates = [...districts].sort(
+            (a, b) =>
+              Number(b.id === selectedId) - Number(a.id === selectedId) ||
+              Number(b.hasSevereAlert) - Number(a.hasSevereAlert) ||
+              b.alerts.length - a.alerts.length ||
+              b.score - a.score,
+          );
+          const { clientWidth, clientHeight } = map.getCanvas();
+
+          for (const district of candidates) {
+            if (visible.length >= 30) break;
+            const point = map.project(district.center);
+            const text = district.alerts.length > 0
+              ? `${district.nombre} (${district.alerts.length}⚠)`
+              : district.nombre;
+            const halfWidth = Math.max(text.length * 7.5, 16) + 5;
+            const halfHeight = 13;
+            const bounds = {
+              left: point.x - halfWidth,
+              right: point.x + halfWidth,
+              top: point.y - halfHeight,
+              bottom: point.y + halfHeight,
+            };
+
+            if (
+              bounds.left < 0 ||
+              bounds.right > clientWidth ||
+              bounds.top < 0 ||
+              bounds.bottom > clientHeight ||
+              occupied.some(
+                (other) =>
+                  bounds.left < other.right &&
+                  bounds.right > other.left &&
+                  bounds.top < other.bottom &&
+                  bounds.bottom > other.top,
+              )
+            ) {
+              continue;
+            }
+
+            occupied.push(bounds);
+            visible.push(district);
+          }
+
+          return visible;
+        })(),
         pickable: false,
         visible: showPoints,
         getPosition: (d: NormalizedDistrict) => d.center,
         getText: (d: NormalizedDistrict) =>
           d.alerts.length > 0 ? `${d.nombre} (${d.alerts.length}⚠)` : d.nombre,
-        getSize: 12,
-        getPixelOffset: [0, -16],
-        getColor: (d: NormalizedDistrict) =>
-          d.hasSevereAlert ? [153, 27, 27, 255] : [30, 41, 59, 255],
-        fontFamily: "Inter, system-ui, sans-serif",
-        fontWeight: 600,
-        outlineWidth: 3,
-        outlineColor: [255, 255, 255, 235],
-        fontSettings: { sdf: true },
+        getSize: 14,
+        getPixelOffset: [0, -18],
+        getColor: [15, 23, 42, 255],
+        getTextAnchor: "middle",
+        getAlignmentBaseline: "center",
+        fontFamily: "Arial, sans-serif",
+        fontWeight: 700,
+        outlineWidth: 4,
+        outlineColor: [255, 255, 255, 255],
+        fontSettings: { sdf: true, fontSize: 64, buffer: 8 },
       }),
     ];
 
@@ -623,6 +645,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
     is3D,
     getDistrictColor,
     scoreRange,
+    labelRevision,
   ]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {

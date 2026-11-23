@@ -4,39 +4,22 @@ import type { MapViewState } from '@deck.gl/core'
 import { TileLayer } from '@deck.gl/geo-layers'
 import { BitmapLayer, GeoJsonLayer, TextLayer } from '@deck.gl/layers'
 import DeckGL from '@deck.gl/react'
-import type { FeatureCollection, Geometry } from 'geojson'
 // @ts-ignore: CSS modules are handled by Vite; TypeScript declarations may not be loaded by the editor.
 import './MapPage.css'
-
-type StateProperties = {
-  NAME: string
-  DIVISION: string
-  INTPTLAT: string
-  INTPTLON: string
-}
-
-type CountyProperties = {
-  NAME: string
-  STATE: string
-  INTPTLAT: string
-  INTPTLON: string
-  AREALAND: number
-}
-
-type HydroProperties = {
-  GNIS_NAME?: string
-  FTYPE?: string
-}
-
-type StateCollection = FeatureCollection<Geometry, StateProperties>
-type CountyCollection = FeatureCollection<Geometry, CountyProperties>
-type HydroCollection = FeatureCollection<Geometry, HydroProperties>
-type LandCollection = FeatureCollection<Geometry, Record<string, never>>
-
-type Hydrography = {
-  rivers: HydroCollection
-  waterBodies: HydroCollection
-}
+import {
+  getContextLand,
+  getDetailedCounties,
+  getHydrography,
+  getStates,
+  US_BASEMAP_URL,
+  type CountyCollection,
+  type CountyProperties,
+  type Hydrography,
+  type HydroProperties,
+  type LandCollection,
+  type StateCollection,
+  type StateProperties,
+} from '../../services/mapService'
 
 type DetailedCountyData = {
   bounds: string
@@ -64,40 +47,10 @@ const MAP_BOUNDS = {
   north: 58,
 }
 
-const CENSUS_BASE_URL =
-  'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer'
-const HYDROGRAPHY_BASE_URL = 'https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer'
-const CONTEXT_LAND_URL =
-  'https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json'
-const CONTEXT_COUNTRY_IDS = new Set([
-  'CAN',
-  'MEX',
-  'GTM',
-  'BLZ',
-  'SLV',
-  'HND',
-  'NIC',
-  'CRI',
-  'PAN',
-  'CUB',
-  'BHS',
-  'HTI',
-  'DOM',
-  'JAM',
-])
-const BASEMAP_URL =
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
 const BASEMAP_MIN_ZOOM = 4.2
 const MAP_MAX_ZOOM = 14
 const DETAILED_COUNTIES_MIN_ZOOM = 5
 const COUNTY_LABEL_MIN_ZOOM = 6.2
-const HYDROGRAPHY_REGIONS = [
-  [-125, 37, -95, 50],
-  [-95, 37, -66, 50],
-  [-125, 24, -95, 37],
-  [-95, 24, -66, 37],
-] as const
-
 const DIVISION_COLORS: Record<string, [number, number, number]> = {
   '1': [201, 222, 209],
   '2': [216, 229, 214],
@@ -116,108 +69,6 @@ const INITIAL_VIEW_STATE: MapViewState = {
   zoom: 2.8,
   pitch: 0,
   bearing: 0,
-}
-
-const QUERY_BOUNDS = `${BOUNDS.west},${BOUNDS.south},${BOUNDS.east},${BOUNDS.north}`
-
-function arcGisQueryUrl(
-  baseUrl: string,
-  layerId: number,
-  outFields: string,
-  geometry: string,
-  offset: string,
-  resultRecordCount?: number,
-): string {
-  const params = new URLSearchParams({
-    where: '1=1',
-    outFields,
-    returnGeometry: 'true',
-    outSR: '4326',
-    f: 'geojson',
-    geometry,
-    geometryType: 'esriGeometryEnvelope',
-    inSR: '4326',
-    spatialRel: 'esriSpatialRelIntersects',
-    maxAllowableOffset: offset,
-  })
-
-  if (resultRecordCount !== undefined) {
-    params.set('resultRecordCount', String(resultRecordCount))
-  }
-
-  return `${baseUrl}/${layerId}/query?${params.toString()}`
-}
-
-async function loadGeoJson<TProperties>(
-  url: string,
-  signal: AbortSignal,
-): Promise<FeatureCollection<Geometry, TProperties>> {
-  const response = await fetch(url, { signal })
-  if (!response.ok) {
-    throw new Error(`El servicio cartográfico respondió con estado ${response.status}.`)
-  }
-
-  const data = (await response.json()) as FeatureCollection<Geometry, TProperties>
-  if (data.type !== 'FeatureCollection' || !Array.isArray(data.features)) {
-    throw new Error('El servicio cartográfico devolvió datos GeoJSON no válidos.')
-  }
-
-  return data
-}
-
-async function loadContextLand(signal: AbortSignal): Promise<LandCollection> {
-  const data = await loadGeoJson<{ name?: string }>(CONTEXT_LAND_URL, signal)
-  return {
-    type: 'FeatureCollection',
-    features: data.features
-      .filter(
-        (feature) => typeof feature.id === 'string' && CONTEXT_COUNTRY_IDS.has(feature.id),
-      )
-      .map((feature) => ({ ...feature, properties: {} })),
-  }
-}
-
-async function loadHydrography(signal: AbortSignal): Promise<Hydrography> {
-  const results = await Promise.all(
-    HYDROGRAPHY_REGIONS.flatMap((region) => {
-      const bounds = region.join(',')
-      return [
-        loadGeoJson<HydroProperties>(
-          arcGisQueryUrl(
-            HYDROGRAPHY_BASE_URL,
-            4,
-            'GNIS_NAME,FTYPE',
-            bounds,
-            '0.03',
-            500,
-          ),
-          signal,
-        ),
-        loadGeoJson<HydroProperties>(
-          arcGisQueryUrl(
-            HYDROGRAPHY_BASE_URL,
-            10,
-            'GNIS_NAME,FTYPE',
-            bounds,
-            '0.03',
-            500,
-          ),
-          signal,
-        ),
-      ]
-    }),
-  )
-
-  return {
-    rivers: {
-      type: 'FeatureCollection',
-      features: results.filter((_, index) => index % 2 === 0).flatMap(({ features }) => features),
-    },
-    waterBodies: {
-      type: 'FeatureCollection',
-      features: results.filter((_, index) => index % 2 === 1).flatMap(({ features }) => features),
-    },
-  }
 }
 
 function clamp(value: number, minimum: number, maximum: number): number {
@@ -332,17 +183,8 @@ function MapPage() {
     const controller = new AbortController()
 
     Promise.all([
-      loadGeoJson<StateProperties>(
-        arcGisQueryUrl(
-          CENSUS_BASE_URL,
-          0,
-          'NAME,DIVISION,INTPTLAT,INTPTLON',
-          QUERY_BOUNDS,
-          '0.001',
-        ),
-        controller.signal,
-      ),
-      loadContextLand(controller.signal),
+      getStates(controller.signal),
+      getContextLand(controller.signal),
     ])
       .then(([stateData, nearbyCountries]) => {
         setStates(stateData)
@@ -370,17 +212,7 @@ function MapPage() {
     const timeout = window.setTimeout(() => {
       const offset = Math.max(0.0001, 0.008 / 2 ** (viewState.zoom - 2)).toFixed(6)
 
-      loadGeoJson<CountyProperties>(
-        arcGisQueryUrl(
-          CENSUS_BASE_URL,
-          1,
-          'NAME,STATE,INTPTLAT,INTPTLON,AREALAND',
-          detailedBounds,
-          offset,
-          2000,
-        ),
-        controller.signal,
-      )
+      getDetailedCounties(detailedBounds, offset, controller.signal)
         .then((collection) => {
           setDetailedCounties({ bounds: detailedBounds, collection })
           setCountyDetailError(null)
@@ -404,7 +236,7 @@ function MapPage() {
   useEffect(() => {
     const controller = new AbortController()
 
-    loadHydrography(controller.signal)
+    getHydrography(controller.signal)
       .then(setHydrography)
       .catch((loadError: unknown) => {
         if (controller.signal.aborted) return
@@ -464,7 +296,7 @@ function MapPage() {
     mapLayers.push(
       new TileLayer({
         id: 'esri-street-map-basemap',
-        data: BASEMAP_URL,
+        data: US_BASEMAP_URL,
         visible: viewState.zoom >= BASEMAP_MIN_ZOOM,
         minZoom: 0,
         maxZoom: 19,

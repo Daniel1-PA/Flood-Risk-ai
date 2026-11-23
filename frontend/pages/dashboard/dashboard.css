@@ -615,30 +615,39 @@ a {
 
 .county-map-popup {
   color: #344a61;
-  font: 12px/1.45 'DM Sans', 'Segoe UI', sans-serif;
+  font: 13px/1.5 'DM Sans', 'Segoe UI', sans-serif;
 }
 
 .county-map-popup__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .county-map-popup__badge { flex: 0 0 auto; }
-.county-map-popup__title { color: #20364e; font-size: 14px; font-weight: 700; }
-.county-map-popup__river { margin-top: 2px; color: #0e6f7e; font-size: 10px; }
-.county-map-popup__exposure { margin-top: 6px; color: #344a61; font-size: 11px; }
-.county-map-popup__river-note { margin-top: 5px; color: #8491a0; font-size: 9px; }
+.county-map-popup__title { color: #20364e; font-size: 16px; font-weight: 700; }
+.county-map-popup__river { margin-top: 2px; color: #0e6f7e; font-size: 12px; }
+.county-map-popup__exposure { margin-top: 6px; color: #344a61; font-size: 13px; }
+.county-map-popup__river-note { margin-top: 5px; color: #66758a; font-size: 11px; }
 .county-map-popup__alerts-section { margin-top: 8px; padding-top: 6px; border-top: 1px solid #e6ecef; }
-.county-map-popup__section-title { margin: 8px 0 4px; font-size: 10px; font-weight: 700; }
+.county-map-popup__section-title { margin: 8px 0 4px; font-size: 12px; font-weight: 700; }
 .county-map-popup__alerts { max-height: 128px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-.county-map-popup__factors { margin: 6px 0 0; padding-left: 16px; color: #64768b; font-size: 10px; }
+.county-map-popup__factors { margin: 6px 0 0; padding-left: 16px; color: #53657c; font-size: 12px; }
 .county-map-popup__alert-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; }
-.county-map-popup__alert { margin-top: 5px; padding: 5px; border: 1px solid #e6ecef; border-radius: 4px; background: #f8fafb; font-size: 10px; }
+.county-map-popup__alert { margin-top: 5px; padding: 7px; border: 1px solid #e6ecef; border-radius: 5px; background: #f8fafb; font-size: 12px; }
 .county-map-popup__severe { color: #b42318; font-weight: 700; }
 .county-map-popup__moderate { color: #a76d24; font-weight: 700; }
-.county-map-popup__time { color: #8491a0; font-weight: 400; }
-.county-map-popup__no-alerts { margin-top: 7px; color: #728196; font-size: 10px; }
+.county-map-popup__time { color: #66758a; font-weight: 400; }
+.county-map-popup__no-alerts { margin-top: 7px; color: #53657c; font-size: 12px; }
+
+.dashboard-county-map .maplibregl-popup {
+  z-index: 3;
+}
 
 .dashboard-county-map .maplibregl-popup-content {
-  max-width: 300px;
-  padding: 10px 12px;
+  max-width: 340px;
+  padding: 14px 16px;
+  border: 1px solid #d5dee7;
   border-radius: 8px;
+  background-color: #fff;
+  box-shadow: 0 12px 32px rgb(15 23 42 / 28%);
+  color: #24364b;
+  opacity: 1;
 }
 
 .dashboard-county-map .maplibregl-popup-close-button {

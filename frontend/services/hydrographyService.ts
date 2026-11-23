@@ -35,11 +35,9 @@ export async function loadRivers(
   if (!response.ok) {
     throw new Error(`El servicio hidrográfico respondió con estado ${response.status}.`)
   }
-
   const data = (await response.json()) as RiverCollection
   if (data.type !== 'FeatureCollection' || !Array.isArray(data.features)) {
     throw new Error('El servicio hidrográfico devolvió datos GeoJSON no válidos.')
   }
-
   return data
 }
