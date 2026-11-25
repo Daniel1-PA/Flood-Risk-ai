@@ -14,7 +14,7 @@ _ZONAS = {
     "Pacific/Honolulu": "HI",
     "America/Puerto_Rico": "PR VI",
 }
-TZ_ESTADO = {e: z for z, es in _ZONAS.items() for e in es.split()}   # aproximado: hay condados en otra zona
+TZ_ESTADO = {e: z for z, es in _ZONAS.items() for e in es.split()}
 
 def _bucket() -> int:
     return int(time.time() // (VENTANA_SIM_MIN * 60))
@@ -37,23 +37,20 @@ def alertas_simuladas(fips: int, distritos: list[dict], n: int, base: float,
         return []
     rng = _rng(fips, "alertas")
 
-    # distritos con más riesgo tienen más probabilidad de alertar
     scores = np.array([score_distrito(fips, base, d["id"], d["offset"]) for d in distritos], dtype=float)
     pesos = (scores / 100) ** 2 + 0.01
     elegidos = rng.choice(len(distritos), size=n, replace=False, p=pesos / pesos.sum())
 
-    # nº de severas aleatorio, pero más probable en condados de riesgo alto
     if severas is None:
         p_sev = float(np.clip((base - 30) / 120, 0.05, 0.5))
         severas = int(rng.binomial(n, p_sev))
     severas = min(severas, n)
 
-    # las severas van a los distritos con mayor score
     orden = sorted(elegidos.tolist(), key=lambda i: -scores[i])
     sev_por_idx = {i: ("Severa" if k < severas else "Moderada") for k, i in enumerate(orden)}
 
     tz = ZoneInfo(TZ_ESTADO.get(estado, "America/Chicago"))
-    inicio_ventana = _bucket() * VENTANA_SIM_MIN * 60          # el evento queda anclado a la ventana
+    inicio_ventana = _bucket() * VENTANA_SIM_MIN * 60
     minutos = sorted(rng.integers(5, 95, size=n).tolist())
     ahora = time.time()
 

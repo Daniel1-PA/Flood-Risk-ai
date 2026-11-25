@@ -1,11 +1,11 @@
 # app/routers/alertas.py
 from typing import Annotated, Literal
-from fastapi import APIRouter, Depends, Path, Query, Request, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from app.config import MAX_ALERTAS
-from app.schemas import AlertasOut
-from app.services.simulacion import alertas_simuladas
 from app.deps import get_condado
 from app.services.distritos import cargar_distritos
+from app.services.simulacion import alertas_simuladas
+
 router = APIRouter(tags=["alertas"])
 
 FipsPath = Annotated[int, Path(ge=1001, le=56045, description="FIPS de 4-5 dígitos")]
@@ -29,5 +29,6 @@ async def alertas(
         "severas": sum(a["severidad"] == "Severa" for a in lista),
         "moderadas": sum(a["severidad"] == "Moderada" for a in lista),
         "alertas": lista,
+        "fuente_disponible": True,
         "simulado": True,
     }

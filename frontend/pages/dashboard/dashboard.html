@@ -76,7 +76,7 @@
               <div class="metric-value"><span data-bind="alert-count">—</span><small> alertas</small></div>
               <div class="metric-foot">
                 <span data-bind="alert-severities">Alertas del condado</span>
-                <span class="metric-emphasis">Seguimiento</span>
+                <span class="metric-emphasis" data-bind="alert-status">—</span>
               </div>
               <span class="alert-donut" data-bind="alert-donut" aria-hidden="true"></span>
             </article>
@@ -139,7 +139,7 @@
                 </div>
                 <ul class="alert-list" data-bind="alerts-list" style="display: none"></ul>
                 <div class="panel-empty" data-bind="alerts-empty">Cargando alertas…</div>
-                <p class="panel-note">Las alertas son demostrativas y no sustituyen avisos oficiales.</p>
+                <p class="panel-note" data-bind="alerts-note">Alertas de demostración, no son avisos oficiales.</p>
               </article>
 
               <article class="panel status-panel">

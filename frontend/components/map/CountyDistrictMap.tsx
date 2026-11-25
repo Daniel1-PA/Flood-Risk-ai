@@ -182,6 +182,11 @@ function normalizeCategory(rawCat: string | undefined, score: number): RiskCateg
   return "Muy alto";
 }
 
+function isActiveAlert(alert: CountyAlert): boolean {
+  const severity = alert.severidad.toLowerCase();
+  return severity === "severa" || severity === "moderada";
+}
+
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({
     "&": "&amp;",
@@ -281,6 +286,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
 
   const [rawCollection, setRawCollection] = useState<DistrictFeatureCollection | null>(null);
   const [alertsByDistrict, setAlertsByDistrict] = useState<Map<string, CountyAlert[]>>(new Map());
+  const [alertsFeedAvailable, setAlertsFeedAvailable] = useState<boolean | null>(null);
   const [riverResult, setRiverResult] = useState<{
     source: DistrictFeatureCollection;
     features: RiverCollection;
@@ -372,6 +378,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
       loadedFipsRef.current = null;
       setRawCollection(null);
       setAlertsByDistrict(new Map());
+      setAlertsFeedAvailable(null);
       try {
         const [distData, alertsData]: [DistrictFeatureCollection, AlertsResponse] = await Promise.all([
           getCountyDistricts(fips, controller.signal, apiBaseUrl),
@@ -379,7 +386,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
         ]);
 
         const mapAlerts = new Map<string, CountyAlert[]>();
-        for (const al of alertsData.alertas ?? []) {
+        for (const al of (alertsData.alertas ?? []).filter(isActiveAlert)) {
           const arr = mapAlerts.get(al.distrito_id) ?? [];
           arr.push(al);
           mapAlerts.set(al.distrito_id, arr);
@@ -389,11 +396,13 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
           loadedFipsRef.current = fips;
           setRawCollection(distData);
           setAlertsByDistrict(mapAlerts);
+          setAlertsFeedAvailable(alertsData.fuente_disponible === true);
         }
       } catch (err) {
         if (!cancelled) {
           setRawCollection(null);
           setAlertsByDistrict(new Map());
+          setAlertsFeedAvailable(null);
           setError(err instanceof Error ? err.message : "Error cargando datos del mapa");
         }
       } finally {
@@ -617,7 +626,11 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
                .join("")}
            </ul>
          </div>`
-      : `<div class="county-map-popup__no-alerts">Sin alertas activas en este distrito.</div>`;
+      : `<div class="county-map-popup__no-alerts">${
+          alertsFeedAvailable === false
+            ? "El backend no proporciona una fuente de alertas activas."
+            : "No se pudo verificar si hay alertas activas en este distrito."
+        }</div>`;
 
     const factorsHtml = d.factores.length
       ? `<ul class="county-map-popup__factors">
@@ -625,7 +638,13 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
          </ul>`
       : "";
 
-    popupRef.current = new maplibregl.Popup({ closeButton: true, offset: 14, maxWidth: "340px" })
+    const mapSize = map.getContainer();
+    const popup = new maplibregl.Popup({
+      anchor: "bottom",
+      closeButton: true,
+      offset: 14,
+      maxWidth: `${Math.max(180, Math.min(340, mapSize.clientWidth - 24))}px`,
+    })
       .setLngLat(d.center)
       .setHTML(
         `<div class="county-map-popup">
@@ -643,17 +662,32 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
           ${factorsHtml}
           ${alertsHtml}
         </div>`
-      )
-      .addTo(map);
+      );
+    popupRef.current = popup.addTo(map);
+
+    const popupElement = popup.getElement();
+    const popupContent = popupElement.querySelector<HTMLElement>(".maplibregl-popup-content");
+    if (popupContent) {
+      popupContent.style.maxHeight = `${Math.max(120, mapSize.clientHeight - 24)}px`;
+      popupContent.style.overflowY = "auto";
+    }
+    const popupHeight = popupElement.getBoundingClientRect().height;
 
     if (shouldFly) {
       map.flyTo({
         center: d.center,
         zoom: Math.max(map.getZoom(), 10.6),
+        offset: [
+          0,
+          Math.min(
+            popupHeight / 2 + 14,
+            Math.max(0, mapSize.clientHeight / 2 - 16),
+          ),
+        ],
         duration: 750,
       });
     }
-  }, [fips, onSelectDistrict]);
+  }, [alertsFeedAvailable, fips, onSelectDistrict]);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -745,6 +779,26 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
       map.fitBounds(bounds, { padding: 60, maxZoom: 10.5, duration: 750 });
     }
   }, [districts, fips, showNationalOverview]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || alertsFeedAvailable !== true) return;
+
+    const markers = districts
+      .filter((district) => district.alerts.some(isActiveAlert))
+      .map((district) => {
+        const element = document.createElement("div");
+        element.className = `county-map-alert-marker${
+          district.hasSevereAlert ? " county-map-alert-marker--severe" : " county-map-alert-marker--moderate"
+        }`;
+        element.setAttribute("aria-hidden", "true");
+        return new maplibregl.Marker({ element, anchor: "center" })
+          .setLngLat(district.center)
+          .addTo(map);
+      });
+
+    return () => markers.forEach((marker) => marker.remove());
+  }, [alertsFeedAvailable, districts]);
 
   useEffect(() => {
     const overlay = overlayRef.current;
@@ -867,6 +921,7 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
           if (!d) return [183, 213, 190, 230];
           if (d.id === selectedId) return [14, 116, 144, 255];
           if (d.hasSevereAlert) return [193, 103, 101, 255];
+          if (d.alerts.length > 0) return [211, 139, 48, 255];
           const [r, g, b] = getDistrictColor(d);
           return [r, g, b, 230];
         },
@@ -1078,7 +1133,11 @@ export const CountyDistrictMap: React.FC<CountyDistrictMapProps> = ({
               <span>{districts.length} distritos</span>
               <span>·</span>
               <span className="county-map-alert-count">
-                {totalCountyAlerts} {totalCountyAlerts === 1 ? "alerta activa" : "alertas activas"}
+                {alertsFeedAvailable === true
+                  ? `${totalCountyAlerts} ${totalCountyAlerts === 1 ? "alerta activa" : "alertas activas"}`
+                  : alertsFeedAvailable === false
+                    ? "Fuente de alertas no disponible"
+                    : "Alertas sin verificar"}
               </span>
             </>
           )}

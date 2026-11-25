@@ -16,4 +16,5 @@ class AlertasOut(BaseModel):
     severas: int
     moderadas: int
     alertas: list[AlertaItem]
+    fuente_disponible: bool
     simulado: bool

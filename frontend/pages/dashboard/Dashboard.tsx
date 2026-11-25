@@ -139,42 +139,97 @@ function renderAlerts(
   root: HTMLElement,
   response: AlertsResponse | null,
   loading: boolean,
+  districtId: string | null = null,
 ): void {
   const list = root.querySelector<HTMLUListElement>('[data-bind="alerts-list"]')
   const donut = root.querySelector<HTMLElement>('[data-bind="alert-donut"]')
   if (!list || !donut) return
 
+  const feedAvailable = response?.fuente_disponible === true
+  const activeAlerts = feedAvailable
+    ? response.alertas.filter((alert) =>
+        (alert.severidad === 'Severa' || alert.severidad === 'Moderada') &&
+        (!districtId || alert.distrito_id === districtId),
+      )
+    : []
+  const severeCount = activeAlerts.filter((alert) => alert.severidad === 'Severa').length
+  const moderateCount = activeAlerts.filter((alert) => alert.severidad === 'Moderada').length
+
   list.replaceChildren()
   setText(
     root,
     'alerts-count',
-    response ? `${response.total} activas` : 'Alertas del condado',
+    loading
+      ? 'Cargando alertas…'
+      : feedAvailable
+        ? `${activeAlerts.length} activas${districtId ? ' en el distrito' : ' en el condado'}`
+        : response
+          ? 'Fuente no disponible'
+          : 'Alertas no disponibles',
   )
   setText(
     root,
     'alert-count',
-    response ? formatNumber(response.total) : '—',
+    feedAvailable ? formatNumber(activeAlerts.length) : '—',
   )
   setText(
     root,
     'alert-severities',
-    response
-      ? `${response.severas} severas · ${response.moderadas} moderadas`
-      : 'Alertas no disponibles',
+    loading
+      ? 'Consultando el backend'
+      : feedAvailable
+        ? `${severeCount} severas · ${moderateCount} moderadas`
+        : 'Sin feed de alertas activas',
+  )
+  setText(
+    root,
+    'alert-status',
+    loading
+      ? 'Consultando'
+      : feedAvailable
+        ? response.simulado
+          ? 'Simuladas'
+          : 'Seguimiento'
+        : 'Sin fuente',
   )
 
-  donut.style.background = response
-    ? `conic-gradient(#e85a63 0 ${(response.total ? response.severas / response.total : 0) * 100}%, #f5b848 0 100%)`
+  donut.style.display = feedAvailable ? '' : 'none'
+  donut.style.background = feedAvailable
+    ? `conic-gradient(#e85a63 0 ${(activeAlerts.length ? severeCount / activeAlerts.length : 0) * 100}%, #f5b848 0 100%)`
     : ''
 
-  if (!response?.alertas.length) {
-    setText(root, 'alerts-empty', loading ? 'Cargando alertas…' : 'No hay alertas para mostrar.')
+  setText(
+    root,
+    'alerts-note',
+    loading
+      ? 'Consultando el backend para esta ubicación.'
+      : feedAvailable
+        ? response.simulado
+          ? 'Alertas plantadas para demostración; no son avisos oficiales.'
+          : 'Se muestran únicamente alertas moderadas o severas recibidas del backend.'
+        : response
+          ? 'El backend no tiene una fuente de alertas activas conectada.'
+          : 'No fue posible consultar las alertas del backend.',
+  )
+
+  if (!activeAlerts.length) {
+    setText(
+      root,
+      'alerts-empty',
+      loading
+        ? 'Cargando alertas…'
+        : feedAvailable
+          ? `No hay alertas moderadas o severas activas para este ${districtId ? 'distrito' : 'condado'}.`
+          : response
+            ? 'El backend no proporciona una fuente de alertas activas.'
+            : 'No se pudo consultar el flujo de alertas.',
+    )
     setVisible(root, 'alerts-list', false)
     setVisible(root, 'alerts-empty', true)
     return
   }
 
-  for (const alert of response.alertas) {
+  for (const alert of activeAlerts) {
     const row = document.createElement('li')
     row.className = 'alert-row'
 
@@ -353,10 +408,16 @@ function Dashboard() {
     let activeController: AbortController | null = null
     let selectedFips = DEFAULT_FIPS
     let availableCounties: County[] = []
+    let selectedDistrictId: string | null = null
+    let currentAlerts: AlertsResponse | null = null
+    let alertsLoading = false
 
     // Recibe un FIPS, consulta el resumen y las secciones asociadas, y muestra sus resultados.
     const loadCounty = async (fips: string): Promise<void> => {
       selectedFips = fips
+      selectedDistrictId = null
+      currentAlerts = null
+      alertsLoading = true
       countyPicker.value = fips
       activeController?.abort()
       activeController = new AbortController()
@@ -376,6 +437,10 @@ function Dashboard() {
           apiBaseUrl: API_ORIGIN,
           onSelectCounty: (selectedFips: number) => {
             void loadCounty(String(selectedFips))
+          },
+          onSelectDistrict: (districtId: string | null) => {
+            selectedDistrictId = districtId
+            renderAlerts(root, currentAlerts, alertsLoading, selectedDistrictId)
           },
         }),
       ))
@@ -406,10 +471,12 @@ function Dashboard() {
       const summary = summaryResult.status === 'fulfilled' ? summaryResult.value : null
       const alerts = alertsResult.status === 'fulfilled' ? alertsResult.value : null
       const forecast = forecastResult.status === 'fulfilled' ? forecastResult.value : null
+      currentAlerts = alerts
+      alertsLoading = false
       let failed = !summary || !alerts || !forecast
 
       renderSummary(root, summary, summary?.condado ?? countyLabel)
-      renderAlerts(root, alerts, false)
+      renderAlerts(root, alerts, false, selectedDistrictId)
       renderInsurance(root, null, summary, summary?.condado ?? countyLabel, true)
 
       if (forecast) {

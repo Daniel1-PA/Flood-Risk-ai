@@ -31,6 +31,7 @@ export type Summary = {
 
 export type Alert = {
   id: string
+  distrito_id: string
   titulo: string
   descripcion: string
   severidad: 'Severa' | 'Moderada'
@@ -42,6 +43,8 @@ export type AlertsResponse = {
   severas: number
   moderadas: number
   alertas: Alert[]
+  fuente_disponible: boolean
+  simulado?: boolean
 }
 
 export type Forecast = {
@@ -86,7 +89,7 @@ export function getCountyDashboardAlerts(
   fips: string,
   signal: AbortSignal,
 ): Promise<AlertsResponse> {
-  return getJson<AlertsResponse>(`/condados/${encodeURIComponent(fips)}/alertas?n=3`, signal)
+  return getJson<AlertsResponse>(`/condados/${encodeURIComponent(fips)}/alertas?n=10&severidad=todas`, signal)
 }
 
 export function getCountyForecast(fips: string, signal: AbortSignal): Promise<Forecast> {

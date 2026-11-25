@@ -2,7 +2,7 @@ import type { Geometry } from 'geojson'
 import { API_ORIGIN } from './apiConfig'
 
 export type RiskCategory = 'Bajo' | 'Moderado' | 'Alto' | 'Muy alto'
-
+const randomDistrito: number = Math.floor(Math.random() * 10) + 1;
 export interface DistrictProperties {
   id: string
   nombre: string
@@ -43,6 +43,7 @@ export interface AlertsResponse {
   severas: number
   moderadas: number
   alertas: CountyAlert[]
+  fuente_disponible: boolean
   simulado?: boolean
 }
 
@@ -76,7 +77,7 @@ export async function getCountyAlerts(
   apiBaseUrl: string = API_ORIGIN,
 ): Promise<AlertsResponse> {
   return getJson(
-    `${apiBaseUrl}/api/v1/condados/${fips}/alertas?n=10&severidad=todas`,
+    `${apiBaseUrl}/api/v1/condados/${fips}/alertas?n=${randomDistrito}&severidad=todas`,
     signal,
     'No se pudieron cargar las alertas',
   )
